@@ -1,0 +1,397 @@
+import 'package:camera/camera.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'core/models/analysis_result.dart';
+import 'features/fitness_tracker/providers/tracker_provider.dart';
+import 'features/fitness_tracker/utils/feedback_engine.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const ProviderScope(child: FitAiApp()));
+}
+
+class FitAiApp extends StatelessWidget {
+  const FitAiApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'FitAI',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
+        useMaterial3: true,
+      ),
+      home: const TrackerHomePage(),
+    );
+  }
+}
+
+class TrackerHomePage extends ConsumerStatefulWidget {
+  const TrackerHomePage({super.key});
+
+  @override
+  ConsumerState<TrackerHomePage> createState() => _TrackerHomePageState();
+}
+
+class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() => ref.read(trackerProvider.notifier).initialize());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(trackerProvider);
+    final notifier = ref.read(trackerProvider.notifier);
+    final controller = notifier.cameraController;
+    final result = state.result;
+    final personDetected = state.personDetected;
+    final isReadyForRep = result != null && result.isValid;
+    final bodyAngles = _buildBodyAngles(result);
+    final feedback = result == null
+        ? 'Align your body inside the frame to begin analysis'
+        : FeedbackEngine.getMessage(result);
+    const instruction =
+      'Phone placement: side view, full body visible, phone at hip height';
+    const title = 'FitAI Squat Tracker';
+
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final previewHeight =
+                (constraints.maxHeight * 0.5).clamp(260.0, 460.0);
+
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    FilledButton.tonal(
+                      onPressed: notifier.resetSession,
+                      child: const Text('Reset Session'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: previewHeight,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: _buildPreview(
+                      state: state,
+                      controller: controller,
+                      instruction: instruction,
+                      personDetected: personDetected,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _MetricGrid(
+                  items: [
+                    _MetricItem(
+                      label: 'Person',
+                      value: personDetected ? 'Detected' : 'Not detected',
+                      color: personDetected ? Colors.green.shade700 : Colors.red.shade700,
+                    ),
+                    _MetricItem(
+                      label: 'Ready',
+                      value: isReadyForRep ? 'Yes' : 'No',
+                      color: isReadyForRep ? Colors.green.shade700 : Colors.orange.shade800,
+                    ),
+                    _MetricItem(
+                      label: 'Landmarks',
+                      value: '${state.landmarkCount}',
+                    ),
+                    _MetricItem(
+                      label: 'Last frame',
+                      value: state.lastFrameAt == null
+                          ? '--'
+                          : _formatTime(state.lastFrameAt!),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                _InfoTile(label: 'Feedback', value: feedback),
+                const SizedBox(height: 8),
+                _InfoTile(label: 'Phase', value: result?.phase ?? 'Waiting'),
+                const SizedBox(height: 8),
+                _InfoTile(label: 'Reps', value: '${result?.repCount ?? 0}'),
+                const SizedBox(height: 8),
+                _InfoTile(
+                  label: 'Form Score',
+                  value: '${result?.formScore ?? 0}',
+                ),
+                const SizedBox(height: 8),
+                _InfoTile(
+                  label: 'Knee Angle',
+                  value: bodyAngles.kneeAngle,
+                ),
+                const SizedBox(height: 8),
+                _InfoTile(
+                  label: 'Back Angle',
+                  value: bodyAngles.backAngle,
+                ),
+                const SizedBox(height: 8),
+                _InfoTile(
+                  label: 'Validation',
+                  value: result?.invalidReason ?? (result?.isValid == true ? 'Frame valid' : 'Waiting'),
+                ),
+                if (result?.mistakes.isNotEmpty == true) ...[
+                  const SizedBox(height: 8),
+                  _InfoTile(
+                    label: 'Mistakes',
+                    value: result!.mistakes.join(' • '),
+                  ),
+                ],
+                if (state.error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    state.error!,
+                    style: const TextStyle(color: Colors.red),
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPreview({
+    required TrackerState state,
+    required CameraController? controller,
+    required String instruction,
+    required bool personDetected,
+  }) {
+    if (state.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (controller == null || !controller.value.isInitialized) {
+      return const ColoredBox(
+        color: Colors.black12,
+        child: Center(child: Text('Initializing camera...')),
+      );
+    }
+
+    final borderColor = personDetected ? Colors.green : Colors.red;
+    final badgeText = personDetected ? 'Detected' : 'Not detected';
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        CameraPreview(controller),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final boxWidth = constraints.maxWidth * 0.62;
+                final boxHeight = constraints.maxHeight * 0.82;
+
+                return Center(
+                  child: Container(
+                    width: boxWidth,
+                    height: boxHeight,
+                    decoration: BoxDecoration(
+                      border: Border.all(color: borderColor, width: 4),
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.05),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 12,
+          right: 12,
+          top: 12,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.62),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Text(
+                instruction,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 12,
+          bottom: 12,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: borderColor.withValues(alpha: 0.2),
+              border: Border.all(color: borderColor, width: 1.5),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Text(
+                badgeText,
+                style: TextStyle(
+                  color: borderColor,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  _BodyAngles _buildBodyAngles(AnalysisResult? result) {
+    if (result == null) {
+      return const _BodyAngles(kneeAngle: '--', backAngle: '--');
+    }
+
+    final knee = result.kneeAngle > 0 ? '${result.kneeAngle.toStringAsFixed(1)}°' : '--';
+    final back = result.backAngle == null ? '--' : '${result.backAngle!.toStringAsFixed(1)}°';
+    return _BodyAngles(kneeAngle: knee, backAngle: back);
+  }
+
+  String _formatTime(DateTime time) {
+    final hour = time.hour.toString().padLeft(2, '0');
+    final minute = time.minute.toString().padLeft(2, '0');
+    final second = time.second.toString().padLeft(2, '0');
+    return '$hour:$minute:$second';
+  }
+}
+
+class _BodyAngles {
+  final String kneeAngle;
+  final String backAngle;
+
+  const _BodyAngles({required this.kneeAngle, required this.backAngle});
+}
+
+class _MetricGrid extends StatelessWidget {
+  final List<_MetricItem> items;
+
+  const _MetricGrid({required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: items
+          .map(
+            (item) => SizedBox(
+              width: (MediaQuery.of(context).size.width - 48) / 2,
+              child: _MetricCard(item: item),
+            ),
+          )
+          .toList(),
+    );
+  }
+}
+
+class _MetricItem {
+  final String label;
+  final String value;
+  final Color? color;
+
+  const _MetricItem({required this.label, required this.value, this.color});
+}
+
+class _MetricCard extends StatelessWidget {
+  final _MetricItem item;
+
+  const _MetricCard({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            item.label,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            item.value,
+            style: TextStyle(
+              color: item.color ?? Theme.of(context).colorScheme.onSurface,
+              fontWeight: FontWeight.w700,
+              fontSize: 15,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoTile extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _InfoTile({
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(10),
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 94,
+            child: Text(
+              label,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
