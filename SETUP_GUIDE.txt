@@ -1,0 +1,186 @@
+FITAI SETUP GUIDE (BEGINNER FRIENDLY)
+=====================================
+
+Goal
+----
+This guide helps a new collaborator set up everything from scratch and build the app successfully.
+
+Project Folder
+--------------
+C:\Users\Taha\Desktop\FitAI\FitAI-git
+
+
+1) Install Required Software
+============================
+Install these tools first:
+
+1. Git
+   - Download: https://git-scm.com/download/win
+
+2. Flutter SDK (Stable channel)
+   - Download: https://docs.flutter.dev/get-started/install/windows/mobile
+
+3. Android Studio
+   - Download: https://developer.android.com/studio
+   - During install, keep Android SDK + Android SDK Platform + Build Tools selected.
+
+4. Java JDK 17 (required for modern Android builds)
+   - Download: https://adoptium.net/temurin/releases/
+   - Install Temurin 17 (x64).
+
+
+2) Set PATH Variables (Windows)
+===============================
+Open Start menu -> search "Edit the system environment variables" -> Environment Variables.
+
+Add these paths to the Path variable (User or System):
+
+1. Flutter bin
+   Example:
+   C:\src\flutter\bin
+
+2. Android SDK tools
+   Example:
+   C:\Users\<YOUR_USER>\AppData\Local\Android\Sdk\platform-tools
+   C:\Users\<YOUR_USER>\AppData\Local\Android\Sdk\cmdline-tools\latest\bin
+
+3. Java JDK bin
+   Example:
+   C:\Program Files\Eclipse Adoptium\jdk-17.x.x-hotspot\bin
+
+Important:
+- Replace <YOUR_USER> with your Windows username.
+- If paths are different on your PC, use your actual install paths.
+
+
+3) Verify Tooling
+=================
+Open a new PowerShell window and run:
+
+flutter --version
+java -version
+git --version
+
+Then run:
+
+flutter doctor
+
+If flutter doctor asks you to accept Android licenses, run:
+
+flutter doctor --android-licenses
+
+Press y for all licenses.
+
+
+4) Clone and Open Project
+=========================
+If not cloned yet:
+
+git clone <YOUR_REPO_URL>
+cd FitAI-git
+
+If already cloned, go to project root:
+
+cd C:\Users\Taha\Desktop\FitAI\FitAI-git
+
+
+5) Get Dependencies
+===================
+From project root, run:
+
+flutter pub get
+
+
+6) Health Checks (Must Pass)
+============================
+Run these commands:
+
+flutter analyze
+flutter test
+
+Expected:
+- analyze: No issues found
+- test: All tests passed
+
+
+7) Run App (Debug)
+==================
+Option A: Run on connected Android device
+
+flutter run
+
+Option B: Run on an emulator
+1. Open Android Studio
+2. Start an emulator from Device Manager
+3. Run:
+
+flutter run
+
+
+8) Build APK Files
+==================
+From project root:
+
+Debug APK:
+flutter build apk --debug
+
+Release APK:
+flutter build apk --release --no-shrink
+
+Output files:
+- build\app\outputs\flutter-apk\app-debug.apk
+- build\app\outputs\flutter-apk\app-release.apk
+
+
+9) Important Collaboration Notes
+================================
+These Android wrapper files must be committed in git:
+- android\gradlew
+- android\gradlew.bat
+- android\gradle\wrapper\gradle-wrapper.jar
+
+Why:
+Without these files, fresh clones may fail to build Android.
+
+Do NOT commit:
+- android\local.properties
+- build outputs
+- machine-specific IDE settings
+
+
+10) Full Command Sequence (Copy-Paste)
+======================================
+Run this from project root:
+
+flutter clean
+flutter pub get
+flutter analyze
+flutter test
+flutter build apk --debug
+flutter build apk --release --no-shrink
+
+
+11) If Something Fails
+======================
+Try these fixes in order:
+
+1. Refresh dependencies
+flutter clean
+flutter pub get
+
+2. Re-check environment
+flutter doctor -v
+
+3. Confirm Android SDK path exists
+C:\Users\<YOUR_USER>\AppData\Local\Android\Sdk
+
+4. Confirm JDK 17 is active
+java -version
+
+5. Retry build
+flutter build apk --release --no-shrink
+
+
+Done
+====
+If all steps above pass, your machine is correctly configured and the project should build reliably.
