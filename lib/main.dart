@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/models/analysis_result.dart';
+import 'core/models/exercise_type.dart';
 import 'features/fitness_tracker/providers/tracker_provider.dart';
 import 'features/fitness_tracker/utils/feedback_engine.dart';
 
@@ -49,14 +50,15 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
     final controller = notifier.cameraController;
     final result = state.result;
     final personDetected = state.personDetected;
+    final exerciseType = state.exerciseType;
     final isReadyForRep = result != null && result.isValid;
     final bodyAngles = _buildBodyAngles(result);
     final feedback = result == null
         ? 'Align your body inside the frame to begin analysis'
         : FeedbackEngine.getMessage(result);
-    const instruction =
-      'Phone placement: side view, full body visible, phone at hip height';
-    const title = 'FitAI Squat Tracker';
+    final instruction = exerciseType.instruction;
+    final title = exerciseType.title;
+    final primaryAngleLabel = exerciseType.primaryAngleLabel;
 
     return Scaffold(
       appBar: AppBar(title: Text(title)),
@@ -70,8 +72,31 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
+                    Expanded(
+                      child: DropdownButtonFormField<ExerciseType>(
+                        initialValue: exerciseType,
+                        decoration: const InputDecoration(
+                          labelText: 'Exercise',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        items: ExerciseType.values
+                            .map(
+                              (type) => DropdownMenuItem<ExerciseType>(
+                                value: type,
+                                child: Text(type.label),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) {
+                          if (value != null) {
+                            notifier.setExercise(value);
+                          }
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
                     FilledButton.tonal(
                       onPressed: notifier.resetSession,
                       child: const Text('Reset Session'),
@@ -129,7 +154,7 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
                 ),
                 const SizedBox(height: 8),
                 _InfoTile(
-                  label: 'Knee Angle',
+                  label: primaryAngleLabel,
                   value: bodyAngles.kneeAngle,
                 ),
                 const SizedBox(height: 8),
@@ -192,7 +217,7 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
           child: IgnorePointer(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final boxWidth = constraints.maxWidth * 0.62;
+                final boxWidth = constraints.maxWidth * 0.78;
                 final boxHeight = constraints.maxHeight * 0.82;
 
                 return Center(

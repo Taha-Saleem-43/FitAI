@@ -28,6 +28,29 @@ class LandmarkValidator {
     return true;
   }
 
+  /// Returns true only if all push-up critical landmarks
+  /// are present and above the confidence threshold.
+  static bool isPushupFrameValid(
+    Map<PoseLandmarkType, PoseLandmark> landmarks,
+  ) {
+    const required = [
+      PoseLandmarkType.leftShoulder,
+      PoseLandmarkType.rightShoulder,
+      PoseLandmarkType.leftElbow,
+      PoseLandmarkType.rightElbow,
+      PoseLandmarkType.leftWrist,
+      PoseLandmarkType.rightWrist,
+    ];
+
+    for (final type in required) {
+      final lm = landmarks[type];
+      if (lm == null) return false;
+      if (lm.likelihood < PushupThresholds.landmarkMinConfidence) return false;
+    }
+
+    return true;
+  }
+
   /// Full body check used on the camera setup screen
   /// before the session starts.
   static bool isFullBodyVisible(

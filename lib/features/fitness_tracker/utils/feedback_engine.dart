@@ -28,11 +28,15 @@ class FeedbackEngine {
   static String _phaseMessage(String phase, int score) {
     switch (phase) {
       case 'Standing':   return 'Ready — start your squat';
+      case 'Plank':      return 'Brace your core — begin when ready';
       case 'Going down': return 'Good — keep going lower';
       case 'Hold':       return score >= 80
           ? 'Perfect depth — now drive up!'
           : 'Hold — fix your form then drive up';
-      case 'Coming up':  return 'Drive through your heels';
+      case 'Bottom':     return score >= 80
+          ? 'Great depth — press up'
+          : 'Hold briefly and keep form tight';
+      case 'Coming up':  return 'Drive up with control';
       default:           return 'Get into position';
     }
   }

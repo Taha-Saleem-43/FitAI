@@ -27,6 +27,20 @@ class SquatAnalyser extends BaseAnalyser {
       );
     }
 
+    if (!LandmarkValidator.isBodyCentered(map)) {
+      return AnalysisResult.invalid(
+        repCount: _stateMachine.repCount,
+        reason: 'Keep your body centered inside the guide box.',
+      );
+    }
+
+    if (!LandmarkValidator.hasValidBodyOrder(map)) {
+      return AnalysisResult.invalid(
+        repCount: _stateMachine.repCount,
+        reason: 'Keep shoulders above hips, hips above knees, and knees above ankles.',
+      );
+    }
+
     // ── Step 2: Squat landmark validation ─────────────────────────
     if (!LandmarkValidator.isSquatFrameValid(map)) {
       return AnalysisResult.invalid(

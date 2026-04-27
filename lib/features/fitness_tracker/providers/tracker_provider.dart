@@ -1,8 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:camera/camera.dart';
+import '../../../core/interfaces/i_exercise_analyser.dart';
+import '../../../core/models/exercise_type.dart';
 import '../../../core/models/analysis_result.dart';
 import '../services/camera_service.dart';
 import '../services/pose_detector_service.dart';
+import '../analysers/pushup_analyser.dart';
 import '../analysers/squat_analyser.dart';
 
 /// The wiring layer — connects CameraService, PoseDetectorService,
@@ -12,6 +15,8 @@ import '../analysers/squat_analyser.dart';
 /// It never imports CameraService or SquatAnalyser directly.
 
 class TrackerState {
+  static const Object _unset = Object();
+
   final bool isReady;         // camera initialized and pipeline running
   final bool isLoading;       // initialization in progress
   final String? error;        // error message if init failed
@@ -19,6 +24,7 @@ class TrackerState {
   final bool personDetected;
   final int landmarkCount;
   final DateTime? lastFrameAt;
+  final ExerciseType exerciseType;
 
   const TrackerState({
     this.isReady = false,
@@ -28,25 +34,30 @@ class TrackerState {
     this.personDetected = false,
     this.landmarkCount = 0,
     this.lastFrameAt,
+    this.exerciseType = ExerciseType.squat,
   });
 
   TrackerState copyWith({
     bool? isReady,
     bool? isLoading,
-    String? error,
-    AnalysisResult? result,
+    Object? error = _unset,
+    Object? result = _unset,
     bool? personDetected,
     int? landmarkCount,
     DateTime? lastFrameAt,
+    ExerciseType? exerciseType,
   }) {
     return TrackerState(
       isReady:   isReady   ?? this.isReady,
       isLoading: isLoading ?? this.isLoading,
-      error:     error     ?? this.error,
-      result:    result    ?? this.result,
+      error: identical(error, _unset) ? this.error : error as String?,
+      result: identical(result, _unset)
+          ? this.result
+          : result as AnalysisResult?,
       personDetected: personDetected ?? this.personDetected,
       landmarkCount: landmarkCount ?? this.landmarkCount,
       lastFrameAt: lastFrameAt ?? this.lastFrameAt,
+      exerciseType: exerciseType ?? this.exerciseType,
     );
   }
 }
@@ -55,7 +66,7 @@ class TrackerState {
 class TrackerNotifier extends StateNotifier<TrackerState> {
   final CameraService _camera = CameraService();
   final PoseDetectorService _poseDetector = PoseDetectorService();
-  final SquatAnalyser _analyser = SquatAnalyser();
+  IExerciseAnalyser _analyser = SquatAnalyser();
   static const int _maxMissesBeforeLost = 8;
   int _consecutiveMisses = 0;
 
@@ -115,7 +126,6 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       }
       return;
     }
-
     _consecutiveMisses = 0;
 
     final result = _analyser.analyse(landmarks);
@@ -141,6 +151,23 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     await _camera.startStream(_processFrame);
   }
 
+  /// Switches analyser without touching camera or detector setup.
+  void setExercise(ExerciseType type) {
+    if (state.exerciseType == type) return;
+
+    _analyser = _createAnalyser(type);
+    _consecutiveMisses = 0;
+
+    state = state.copyWith(
+      exerciseType: type,
+      result: null,
+      personDetected: false,
+      landmarkCount: 0,
+      lastFrameAt: null,
+      error: null,
+    );
+  }
+
   /// Resets the analyser for a new set.
   void resetSession() {
     _analyser.reset();
@@ -151,6 +178,15 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       landmarkCount: 0,
       lastFrameAt: null,
     );
+  }
+
+  IExerciseAnalyser _createAnalyser(ExerciseType type) {
+    switch (type) {
+      case ExerciseType.squat:
+        return SquatAnalyser();
+      case ExerciseType.pushup:
+        return PushupAnalyser();
+    }
   }
 
   /// Returns the camera controller for the CameraPreview widget.

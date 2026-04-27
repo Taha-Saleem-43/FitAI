@@ -6,10 +6,10 @@ class SquatThresholds {
   static const double kneeDownAngle = 100.0;
 
   /// Knee angle above this = standing position
-  static const double kneeUpAngle = 160.0;
+  static const double kneeUpAngle = 155.0;
 
   /// Dead zone around transitions — prevents false triggers from wobbling
-  static const double hysteresis = 5.0;
+  static const double hysteresis = 4.5;
 
   /// Back angle below this = forward lean detected
   static const double backStraightMinAngle = 160.0;
@@ -26,4 +26,41 @@ class SquatThresholds {
   /// Squat depth warning — not deep enough
   static const double depthWarnLow = 110.0;
   static const double depthWarnHigh = 150.0;
+}
+
+class PushupThresholds {
+  /// Elbow angle below this = valid push-up bottom position.
+  /// Tuned slightly higher to better match real side-view camera perspective.
+  static const double elbowDownAngle = 104.0;
+
+  /// Elbow angle above this = top plank position.
+  /// Slightly relaxed so reps count without perfect elbow lockout.
+  static const double elbowUpAngle = 151.0;
+
+  /// Dead zone around transitions — prevents false triggers
+  static const double hysteresis = 6.0;
+
+  /// Body line angle at hip below this suggests sagging/piking.
+  /// Loosened to avoid false positives from camera angle and perspective distortion.
+  static const double bodyLineMinAngle = 143.0;
+
+  /// Much looser threshold used only to decide whether a rep can count.
+  /// This is separate from form feedback; focus is on allowing motion, not form here.
+  static const double countReadyBodyLineMinAngle = 115.0;
+
+  /// Minimum width of the upper-body landmark cluster to treat the person as centered.
+  static const double minUpperBodySpan = 75.0;
+
+  /// Minimum confidence score for a landmark to be trusted
+  static const double landmarkMinConfidence = 0.35;
+
+  /// Minimum shoulder Y movement (pixels) to be considered active motion
+  static const double motionThreshold = 1.0;
+
+  /// Horizontal elbow-to-shoulder deviation tolerance
+  static const double elbowFlareTolerance = 65.0;
+
+  /// Push-up depth warning range
+  static const double depthWarnLow = 108.0;
+  static const double depthWarnHigh = 148.0;
 }
