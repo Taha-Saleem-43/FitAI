@@ -1,14 +1,21 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+
+import 'features/diet_nutrition/hive_adapters.dart';
 
 import 'core/models/analysis_result.dart';
 import 'core/models/exercise_type.dart';
 import 'features/fitness_tracker/providers/tracker_provider.dart';
 import 'features/fitness_tracker/utils/feedback_engine.dart';
+import 'features/diet_nutrition/screens/onboarding_screen.dart';
+import 'features/diet_nutrition/screens/meal_plan_screen.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Hive.initFlutter();
+  HiveAdapters.registerAll();
   runApp(const ProviderScope(child: FitAiApp()));
 }
 
@@ -61,7 +68,21 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
     final primaryAngleLabel = exerciseType.primaryAngleLabel;
 
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(
+        title: Text(title),
+        actions: [
+          IconButton(
+            tooltip: 'Meal Plan',
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MealPlanScreen())),
+            icon: const Icon(Icons.restaurant_menu),
+          ),
+          IconButton(
+            tooltip: 'Onboarding',
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OnboardingScreen())),
+            icon: const Icon(Icons.app_registration),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
