@@ -51,6 +51,64 @@ class LandmarkValidator {
     return true;
   }
 
+  /// Returns true only if lunge-critical landmarks are present
+  /// and the legs appear separated enough for side-view tracking.
+  static bool isLungeFrameValid(
+    Map<PoseLandmarkType, PoseLandmark> landmarks,
+  ) {
+    const required = [
+      PoseLandmarkType.leftShoulder,
+      PoseLandmarkType.rightShoulder,
+      PoseLandmarkType.leftHip,
+      PoseLandmarkType.rightHip,
+      PoseLandmarkType.leftKnee,
+      PoseLandmarkType.rightKnee,
+      PoseLandmarkType.leftAnkle,
+      PoseLandmarkType.rightAnkle,
+    ];
+
+    final points = <PoseLandmark>[];
+    for (final type in required) {
+      final lm = landmarks[type];
+      if (lm == null) return false;
+      if (lm.likelihood < LungeThresholds.landmarkMinConfidence) return false;
+      points.add(lm);
+    }
+
+    final leftKnee = landmarks[PoseLandmarkType.leftKnee]!;
+    final rightKnee = landmarks[PoseLandmarkType.rightKnee]!;
+    final leftAnkle = landmarks[PoseLandmarkType.leftAnkle]!;
+    final rightAnkle = landmarks[PoseLandmarkType.rightAnkle]!;
+
+    final kneeSeparation = (leftKnee.x - rightKnee.x).abs();
+    final ankleSeparation = (leftAnkle.x - rightAnkle.x).abs();
+
+    return kneeSeparation > LungeThresholds.minLegSeparation ||
+        ankleSeparation > LungeThresholds.minLegSeparation;
+  }
+
+  /// Returns true only if plank-critical landmarks are present and reliable.
+  static bool isPlankFrameValid(
+    Map<PoseLandmarkType, PoseLandmark> landmarks,
+  ) {
+    const required = [
+      PoseLandmarkType.leftShoulder,
+      PoseLandmarkType.rightShoulder,
+      PoseLandmarkType.leftHip,
+      PoseLandmarkType.rightHip,
+      PoseLandmarkType.leftAnkle,
+      PoseLandmarkType.rightAnkle,
+    ];
+
+    for (final type in required) {
+      final lm = landmarks[type];
+      if (lm == null) return false;
+      if (lm.likelihood < PlankThresholds.landmarkMinConfidence) return false;
+    }
+
+    return true;
+  }
+
   /// Full body check used on the camera setup screen
   /// before the session starts.
   static bool isFullBodyVisible(

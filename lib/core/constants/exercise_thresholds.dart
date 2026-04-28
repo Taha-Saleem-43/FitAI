@@ -64,3 +64,50 @@ class PushupThresholds {
   static const double depthWarnLow = 108.0;
   static const double depthWarnHigh = 148.0;
 }
+
+class LungeThresholds {
+  /// Lead knee angle below this = valid bottom position.
+  static const double kneeDownAngle = 102.0;
+
+  /// Lead knee angle above this = standing/reset position.
+  static const double kneeUpAngle = 154.0;
+
+  /// Dead zone around transitions — prevents wobble-triggered reps.
+  static const double hysteresis = 5.0;
+
+  /// Minimum confidence score for a landmark to be trusted.
+  static const double landmarkMinConfidence = 0.35;
+
+  /// Minimum hip Y movement (pixels) to be considered active motion.
+  static const double motionThreshold = 3.0;
+
+  /// Warn if the knee stays too open near the bottom.
+  static const double depthWarnLow = 110.0;
+  static const double depthWarnHigh = 146.0;
+
+  /// Small horizontal tolerance used to detect a split stance.
+  static const double minLegSeparation = 24.0;
+
+  /// Front knee should stay roughly above the ankle.
+  static const double kneeToeTolerance = 36.0;
+
+  /// Torso lean warning threshold.
+  static const double backStraightMinAngle = 150.0;
+}
+
+class PlankThresholds {
+  /// Minimum confidence score for a landmark to be trusted.
+  static const double landmarkMinConfidence = 0.35;
+
+  /// Body line angle too low means hips are sagging.
+  static const double bodyLineMinAngle = 152.0;
+
+  /// Body line angle too high means hips are piking up.
+  static const double bodyLineMaxAngle = 193.0;
+
+  /// Max frame-to-frame hip vertical drift allowed for "stable plank".
+  static const double maxHipDrift = 8.0;
+
+  /// One hold milestone every N seconds.
+  static const int holdMilestoneSeconds = 10;
+}

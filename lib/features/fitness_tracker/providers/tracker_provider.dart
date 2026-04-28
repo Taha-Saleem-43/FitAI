@@ -8,6 +8,8 @@ import '../services/camera_service.dart';
 import '../services/pose_detector_service.dart';
 import '../analysers/pushup_analyser.dart';
 import '../analysers/squat_analyser.dart';
+import '../analysers/lunge_analyser.dart';
+import '../analysers/plank_analyser.dart';
 import '../utils/skeleton_bounding_box.dart';
 
 /// The wiring layer — connects CameraService, PoseDetectorService,
@@ -263,6 +265,10 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
         return SquatAnalyser();
       case ExerciseType.pushup:
         return PushupAnalyser();
+      case ExerciseType.lunge:
+        return LungeAnalyser();
+      case ExerciseType.plank:
+        return PlankAnalyser();
     }
   }
 
