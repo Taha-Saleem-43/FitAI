@@ -6,6 +6,8 @@ import 'core/models/analysis_result.dart';
 import 'core/models/exercise_type.dart';
 import 'features/fitness_tracker/providers/tracker_provider.dart';
 import 'features/fitness_tracker/utils/feedback_engine.dart';
+import 'features/fitness_tracker/utils/preview_coordinate_mapper.dart';
+import 'features/fitness_tracker/widgets/pose_overlay_painter.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -213,22 +215,78 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
       fit: StackFit.expand,
       children: [
         CameraPreview(controller),
+        if (state.frameWidth != null &&
+            state.frameHeight != null &&
+            state.frameRotation != null &&
+            state.poseLandmarks.isNotEmpty)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: PoseOverlayPainter(
+                  landmarks: state.poseLandmarks,
+                  frameWidth: state.frameWidth!,
+                  frameHeight: state.frameHeight!,
+                  rotation: state.frameRotation!,
+                ),
+              ),
+            ),
+          ),
         Positioned.fill(
           child: IgnorePointer(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final boxWidth = constraints.maxWidth * 0.78;
-                final boxHeight = constraints.maxHeight * 0.82;
+                final dynamicBox = state.skeletonBoundingBox;
+                final canvasSize = Size(
+                  constraints.maxWidth,
+                  constraints.maxHeight,
+                );
+                final previewRect = state.frameWidth != null &&
+                        state.frameHeight != null &&
+                        state.frameRotation != null
+                    ? PreviewCoordinateMapper.previewRect(
+                        canvasSize: canvasSize,
+                        frameWidth: state.frameWidth!,
+                        frameHeight: state.frameHeight!,
+                        rotation: state.frameRotation!,
+                      )
+                    : Rect.fromCenter(
+                        center: Offset(
+                          constraints.maxWidth / 2,
+                          constraints.maxHeight / 2,
+                        ),
+                        width: constraints.maxWidth,
+                        height: constraints.maxHeight,
+                      );
+                final fallbackWidth = previewRect.width * 0.78;
+                final fallbackHeight = previewRect.height * 0.82;
+                final boxWidth = dynamicBox == null
+                    ? fallbackWidth
+                    : previewRect.width * dynamicBox.width;
+                final boxHeight = dynamicBox == null
+                    ? fallbackHeight
+                    : previewRect.height * dynamicBox.height;
+                final boxLeft = dynamicBox == null
+                    ? previewRect.left + ((previewRect.width - boxWidth) / 2)
+                    : previewRect.left + (previewRect.width * dynamicBox.left);
+                final boxTop = dynamicBox == null
+                    ? previewRect.top + ((previewRect.height - boxHeight) / 2)
+                    : previewRect.top + (previewRect.height * dynamicBox.top);
 
-                return Center(
-                  child: Container(
-                    width: boxWidth,
-                    height: boxHeight,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: borderColor, width: 4),
-                      borderRadius: BorderRadius.circular(18),
+                return Stack(
+                  children: [
+                    Positioned(
+                      left: boxLeft,
+                      top: boxTop,
+                      child: Container(
+                        width: boxWidth,
+                        height: boxHeight,
+                        decoration: BoxDecoration(
+                          border: Border.all(color: borderColor, width: 4),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 );
               },
             ),

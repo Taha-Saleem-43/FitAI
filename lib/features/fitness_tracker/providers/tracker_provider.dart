@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:camera/camera.dart';
+import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import '../../../core/interfaces/i_exercise_analyser.dart';
 import '../../../core/models/exercise_type.dart';
 import '../../../core/models/analysis_result.dart';
@@ -7,6 +8,7 @@ import '../services/camera_service.dart';
 import '../services/pose_detector_service.dart';
 import '../analysers/pushup_analyser.dart';
 import '../analysers/squat_analyser.dart';
+import '../utils/skeleton_bounding_box.dart';
 
 /// The wiring layer — connects CameraService, PoseDetectorService,
 /// and SquatAnalyser into a single Riverpod state stream.
@@ -25,6 +27,11 @@ class TrackerState {
   final int landmarkCount;
   final DateTime? lastFrameAt;
   final ExerciseType exerciseType;
+  final NormalizedBoundingBox? skeletonBoundingBox;
+  final List<PoseLandmark> poseLandmarks;
+  final int? frameWidth;
+  final int? frameHeight;
+  final InputImageRotation? frameRotation;
 
   const TrackerState({
     this.isReady = false,
@@ -35,6 +42,11 @@ class TrackerState {
     this.landmarkCount = 0,
     this.lastFrameAt,
     this.exerciseType = ExerciseType.squat,
+    this.skeletonBoundingBox,
+    this.poseLandmarks = const [],
+    this.frameWidth,
+    this.frameHeight,
+    this.frameRotation,
   });
 
   TrackerState copyWith({
@@ -46,6 +58,11 @@ class TrackerState {
     int? landmarkCount,
     DateTime? lastFrameAt,
     ExerciseType? exerciseType,
+    Object? skeletonBoundingBox = _unset,
+    List<PoseLandmark>? poseLandmarks,
+    Object? frameWidth = _unset,
+    Object? frameHeight = _unset,
+    Object? frameRotation = _unset,
   }) {
     return TrackerState(
       isReady:   isReady   ?? this.isReady,
@@ -58,17 +75,32 @@ class TrackerState {
       landmarkCount: landmarkCount ?? this.landmarkCount,
       lastFrameAt: lastFrameAt ?? this.lastFrameAt,
       exerciseType: exerciseType ?? this.exerciseType,
+      skeletonBoundingBox: identical(skeletonBoundingBox, _unset)
+          ? this.skeletonBoundingBox
+          : skeletonBoundingBox as NormalizedBoundingBox?,
+      poseLandmarks: poseLandmarks ?? this.poseLandmarks,
+      frameWidth:
+          identical(frameWidth, _unset) ? this.frameWidth : frameWidth as int?,
+      frameHeight: identical(frameHeight, _unset)
+          ? this.frameHeight
+          : frameHeight as int?,
+      frameRotation: identical(frameRotation, _unset)
+          ? this.frameRotation
+          : frameRotation as InputImageRotation?,
     );
   }
 }
 
 // ── Notifier ───────────────────────────────────────────────────────
 class TrackerNotifier extends StateNotifier<TrackerState> {
+  static const bool _useSkeletonBoundingBox = true;
+  static const double _bboxSmoothingAlpha = 0.35;
   final CameraService _camera = CameraService();
   final PoseDetectorService _poseDetector = PoseDetectorService();
   IExerciseAnalyser _analyser = SquatAnalyser();
   static const int _maxMissesBeforeLost = 8;
   int _consecutiveMisses = 0;
+  NormalizedBoundingBox? _lastStableBoundingBox;
 
   TrackerNotifier() : super(const TrackerState());
 
@@ -118,6 +150,11 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
           personDetected: false,
           landmarkCount: 0,
           lastFrameAt: DateTime.now(),
+          skeletonBoundingBox: null,
+          poseLandmarks: const [],
+          frameWidth: null,
+          frameHeight: null,
+          frameRotation: null,
           result: AnalysisResult.invalid(
             repCount: _analyser.repCount,
             reason: 'No person detected. Step into the guide box.',
@@ -127,6 +164,15 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       return;
     }
     _consecutiveMisses = 0;
+    final rawBox = _useSkeletonBoundingBox
+        ? SkeletonBoundingBoxCalculator.fromLandmarks(
+            landmarks: landmarks,
+            frameWidth: image.width,
+            frameHeight: image.height,
+            rotation: rotation,
+          )
+        : null;
+    final smoothedBox = _smoothBoundingBox(rawBox);
 
     final result = _analyser.analyse(landmarks);
 
@@ -136,9 +182,28 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
         personDetected: true,
         landmarkCount: landmarks.length,
         lastFrameAt: DateTime.now(),
+        skeletonBoundingBox: smoothedBox,
+        poseLandmarks: landmarks,
+        frameWidth: image.width,
+        frameHeight: image.height,
+        frameRotation: rotation,
         result: result,
       );
     }
+  }
+
+  NormalizedBoundingBox? _smoothBoundingBox(NormalizedBoundingBox? current) {
+    if (!_useSkeletonBoundingBox) return null;
+    if (current == null) return _lastStableBoundingBox;
+
+    if (_lastStableBoundingBox == null) {
+      _lastStableBoundingBox = current;
+      return current;
+    }
+
+    final smoothed = _lastStableBoundingBox!.lerp(current, _bboxSmoothingAlpha);
+    _lastStableBoundingBox = smoothed;
+    return smoothed;
   }
 
   /// Pauses the camera stream — call when app goes to background.
@@ -164,8 +229,14 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       personDetected: false,
       landmarkCount: 0,
       lastFrameAt: null,
+      skeletonBoundingBox: null,
+      poseLandmarks: const [],
+      frameWidth: null,
+      frameHeight: null,
+      frameRotation: null,
       error: null,
     );
+    _lastStableBoundingBox = null;
   }
 
   /// Resets the analyser for a new set.
@@ -177,7 +248,13 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       personDetected: false,
       landmarkCount: 0,
       lastFrameAt: null,
+      skeletonBoundingBox: null,
+      poseLandmarks: const [],
+      frameWidth: null,
+      frameHeight: null,
+      frameRotation: null,
     );
+    _lastStableBoundingBox = null;
   }
 
   IExerciseAnalyser _createAnalyser(ExerciseType type) {
