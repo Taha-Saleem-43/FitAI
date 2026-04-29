@@ -1,9 +1,103 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/food_item.dart';
+import '../models/meal.dart';
 import '../providers/diet_provider.dart';
 
 class MealPlanScreen extends ConsumerWidget {
   const MealPlanScreen({super.key});
+
+  Future<void> _showReplacementSheet(
+    BuildContext context,
+    WidgetRef ref,
+    int mealIndex,
+    int foodIndex,
+    MealFood currentFood,
+  ) async {
+    final notifier = ref.read(dietProvider.notifier);
+    final alternatives = await notifier.getReplacementCandidates(currentFood);
+
+    if (!context.mounted) {
+      return;
+    }
+
+    if (alternatives.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No replacement foods available')),
+      );
+      return;
+    }
+
+    final selected = await showModalBottomSheet<FoodItem>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: ListView.separated(
+            shrinkWrap: true,
+            itemCount: alternatives.length + 1,
+            separatorBuilder: (_, __) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              if (index == 0) {
+                return ListTile(
+                  title: Text('Replace ${currentFood.item.name}'),
+                  subtitle: const Text('Pick a new food for this slot'),
+                );
+              }
+
+              final food = alternatives[index - 1];
+              return ListTile(
+                title: Text(food.name),
+                subtitle: Text('${food.caloriesPer100g} kcal / 100g'),
+                onTap: () => Navigator.of(sheetContext).pop(food),
+              );
+            },
+          ),
+        );
+      },
+    );
+
+    if (selected == null) {
+      return;
+    }
+
+    try {
+      await notifier.replaceMealFood(
+        mealIndex: mealIndex,
+        foodIndex: foodIndex,
+        replacement: selected,
+      );
+    } catch (e) {
+      if (!context.mounted) {
+        return;
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to replace food: $e')),
+      );
+      return;
+    }
+
+    if (!context.mounted) {
+      return;
+    }
+
+    final updatedPlan = ref.read(dietProvider).plan;
+    final updatedMeal = updatedPlan != null && mealIndex < updatedPlan.length
+        ? updatedPlan[mealIndex]
+        : null;
+    final updatedCalories = updatedMeal?.totalCalories;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          updatedCalories == null
+              ? 'Replaced ${currentFood.item.name} with ${selected.name}'
+              : 'Replaced ${currentFood.item.name} with ${selected.name} • ${updatedCalories} kcal',
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -21,7 +115,8 @@ class MealPlanScreen extends ConsumerWidget {
                       const Text('No plan generated yet'),
                       const SizedBox(height: 12),
                       FilledButton.tonal(
-                        onPressed: () => ref.read(dietProvider.notifier).generatePlan(),
+                        onPressed: () =>
+                            ref.read(dietProvider.notifier).generatePlan(),
                         child: const Text('Generate Plan'),
                       ),
                     ],
@@ -42,23 +137,37 @@ class MealPlanScreen extends ConsumerWidget {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(meal.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                                Text('${meal.totalCalories} kcal', style: const TextStyle(fontWeight: FontWeight.w700)),
+                                Text(meal.name,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 16)),
+                                Text('${meal.totalCalories} kcal',
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700)),
                               ],
                             ),
                             const SizedBox(height: 8),
-                            ...meal.foods.map((f) => ListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(f.item.name),
-                                  subtitle: Text('${f.grams} g • ${f.calories} kcal'),
-                                  trailing: IconButton(
-                                    icon: const Icon(Icons.swap_horiz),
-                                    onPressed: () {
-                                      // replace food - stubbed for now
-                                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Replace food (not implemented)')));
-                                    },
+                            ...meal.foods.asMap().entries.map((entry) {
+                              final foodIndex = entry.key;
+                              final mealFood = entry.value;
+                              return ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                title: Text(mealFood.item.name),
+                                subtitle: Text(
+                                    '${mealFood.grams} g • ${mealFood.calories} kcal'),
+                                trailing: IconButton(
+                                  tooltip: 'Replace food',
+                                  icon: const Icon(Icons.swap_horiz),
+                                  onPressed: () => _showReplacementSheet(
+                                    context,
+                                    ref,
+                                    idx,
+                                    foodIndex,
+                                    mealFood,
                                   ),
-                                )),
+                                ),
+                              );
+                            }),
                           ],
                         ),
                       ),

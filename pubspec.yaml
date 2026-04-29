@@ -25,9 +25,6 @@ dependencies:
   # Local Database
   hive_flutter: ^1.1.0
 
-  # HTTP for Gemini chatbot
-  http: ^1.2.0
-
   # Local Notifications
   flutter_local_notifications: ^21.0.0
   workmanager: ^0.9.0+3

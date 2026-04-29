@@ -1,9 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/food_item.dart';
+import '../models/food_type.dart';
+import '../models/meal.dart';
+import '../models/user_profile.dart';
 import '../services/user_profile_service.dart';
 import '../services/food_database_service.dart';
+import '../services/meal_plan_service.dart';
 import '../services/meal_planner.dart';
-import '../models/user_profile.dart';
-import '../models/meal.dart';
+import '../utils/food_filter.dart';
 
 class DietState {
   final UserProfile? profile;
@@ -13,7 +17,11 @@ class DietState {
 
   DietState({this.profile, this.plan, this.isLoading = false, this.error});
 
-  DietState copyWith({UserProfile? profile, List<Meal>? plan, bool? isLoading, String? error}) {
+  DietState copyWith(
+      {UserProfile? profile,
+      List<Meal>? plan,
+      bool? isLoading,
+      String? error}) {
     return DietState(
       profile: profile ?? this.profile,
       plan: plan ?? this.plan,
@@ -26,33 +34,152 @@ class DietState {
 class DietNotifier extends StateNotifier<DietState> {
   final UserProfileService _profileService;
   final FoodDatabaseService _foodDb;
+  final MealPlanService _mealPlanService;
   late final MealPlanner _planner;
+  late final Future<void> _initFuture;
 
-  DietNotifier(this._profileService, this._foodDb) : super(DietState(isLoading: true)) {
+  DietNotifier(
+    this._profileService,
+    this._foodDb, {
+    MealPlanService? mealPlanService,
+  })  : _mealPlanService = mealPlanService ?? MealPlanService(),
+        super(DietState(isLoading: true)) {
     _planner = MealPlanner(_foodDb);
-    _init();
+    _initFuture = _init();
   }
 
   Future<void> _init() async {
     try {
       await _foodDb.seedInitialData();
       final profile = await _profileService.loadProfile();
-      state = state.copyWith(profile: profile, isLoading: false);
+      final savedPlan = await _mealPlanService.loadPlan();
+      state = state.copyWith(
+        profile: profile,
+        plan: savedPlan,
+        isLoading: false,
+        error: null,
+      );
     } catch (e) {
       state = state.copyWith(error: e.toString(), isLoading: false);
     }
   }
 
   Future<void> generatePlan() async {
-    if (state.profile == null) return;
-    state = state.copyWith(isLoading: true);
-    final plan = await _planner.generatePlan(state.profile!);
-    state = state.copyWith(plan: plan, isLoading: false);
+    await _initFuture;
+    final profile = state.profile;
+    if (profile == null) {
+      state =
+          state.copyWith(error: 'User profile is missing', isLoading: false);
+      return;
+    }
+
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      final plan = await _planner.generatePlan(profile);
+      await _mealPlanService.savePlan(plan);
+      state = state.copyWith(plan: plan, isLoading: false, error: null);
+    } catch (e) {
+      state = state.copyWith(error: e.toString(), isLoading: false);
+    }
   }
 
   Future<void> saveProfile(UserProfile profile) async {
     await _profileService.saveProfile(profile);
     state = state.copyWith(profile: profile);
+  }
+
+  Future<List<FoodItem>> getReplacementCandidates(MealFood currentFood) async {
+    await _initFuture;
+
+    final profile = state.profile;
+    if (profile == null) {
+      return const [];
+    }
+
+    final foods = await _foodDb.allFoods();
+    final currentType = FoodTypeX.fromString(currentFood.item.type);
+    final allowedFoods = foods
+        .where((food) =>
+            food.name != currentFood.item.name &&
+            _matchesDiet(food, profile.dietType))
+        .toList();
+
+    final regionalMatches = getFoods(
+      currentType,
+      profile.region,
+      sourceFoods: allowedFoods,
+    );
+    if (regionalMatches.isNotEmpty) {
+      return regionalMatches;
+    }
+
+    final typeMatches = getFoodsByType(
+      currentType,
+      sourceFoods: allowedFoods,
+    );
+    if (typeMatches.isNotEmpty) {
+      return typeMatches;
+    }
+
+    return allowedFoods;
+  }
+
+  Future<void> replaceMealFood({
+    required int mealIndex,
+    required int foodIndex,
+    required FoodItem replacement,
+  }) async {
+    final plan = state.plan;
+    if (plan == null) {
+      return;
+    }
+    if (mealIndex < 0 || mealIndex >= plan.length) {
+      return;
+    }
+
+    final meal = plan[mealIndex];
+    if (foodIndex < 0 || foodIndex >= meal.foods.length) {
+      return;
+    }
+
+    final currentFood = meal.foods[foodIndex];
+    final replacementCalories =
+        replacement.caloriesPer100g <= 0 ? 1 : replacement.caloriesPer100g;
+    var replacementGrams =
+        ((currentFood.calories / replacementCalories) * 100).round();
+    if (replacementGrams < 1) {
+      replacementGrams = 1;
+    }
+
+    final updatedFoods = List<MealFood>.from(meal.foods);
+    updatedFoods[foodIndex] =
+        MealFood(item: replacement, grams: replacementGrams);
+
+    final updatedPlan = List<Meal>.from(plan);
+    updatedPlan[mealIndex] = Meal(name: meal.name, foods: updatedFoods);
+
+    await _mealPlanService.savePlan(updatedPlan);
+    state = state.copyWith(plan: updatedPlan);
+  }
+
+  bool _matchesDiet(FoodItem food, String dietType) {
+    final normalizedDiet = dietType.toLowerCase().trim();
+    if (normalizedDiet != 'veg' && !normalizedDiet.contains('vegetarian')) {
+      return true;
+    }
+
+    final name = food.name.toLowerCase();
+    const nonVegHints = [
+      'chicken',
+      'steak',
+      'egg',
+      'beef',
+      'pork',
+      'mutton',
+      'fish',
+      'meat'
+    ];
+    return nonVegHints.every((hint) => !name.contains(hint));
   }
 }
 
