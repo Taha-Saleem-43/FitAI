@@ -285,6 +285,6 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
 
 // ── Provider ───────────────────────────────────────────────────────
 final trackerProvider =
-    StateNotifierProvider<TrackerNotifier, TrackerState>(
+    StateNotifierProvider.autoDispose<TrackerNotifier, TrackerState>(
   (ref) => TrackerNotifier(),
 );
