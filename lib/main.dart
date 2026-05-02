@@ -1,30 +1,71 @@
 import 'package:camera/camera.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import 'core/models/analysis_result.dart';
+import 'features/auth/providers/auth_provider.dart';
+import 'features/auth/screens/login_screen.dart';
+import 'features/auth/screens/profile_setup_screen.dart';
+import 'features/auth/screens/signup_screen.dart';
 import 'core/models/exercise_type.dart';
 import 'features/fitness_tracker/providers/tracker_provider.dart';
 import 'features/fitness_tracker/utils/feedback_engine.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
   runApp(const ProviderScope(child: FitAiApp()));
 }
 
-class FitAiApp extends StatelessWidget {
+class FitAiApp extends ConsumerWidget {
   const FitAiApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/login',
+          builder: (context, state) => const LoginScreen(),
+        ),
+        GoRoute(
+          path: '/signup',
+          builder: (context, state) => const SignupScreen(),
+        ),
+        GoRoute(
+          path: '/profile-setup',
+          builder: (context, state) => const ProfileSetupScreen(),
+        ),
+        GoRoute(
+          path: '/',
+          builder: (context, state) => const TrackerHomePage(),
+        ),
+      ],
+      redirect: (context, state) {
+        final user = ref.read(authProvider);
+        final isLoggedIn = user != null;
+        final isAuthRoute = state.matchedLocation == '/login' || state.matchedLocation == '/signup';
+
+        if (!isLoggedIn && !isAuthRoute) {
+          return '/login';
+        }
+        if (isLoggedIn && isAuthRoute) {
+          return '/';
+        }
+        return null;
+      },
+    );
+
+    return MaterialApp.router(
       title: 'FitAI',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
         useMaterial3: true,
       ),
-      home: const TrackerHomePage(),
+      routerConfig: router,
     );
   }
 }
@@ -37,6 +78,8 @@ class TrackerHomePage extends ConsumerStatefulWidget {
 }
 
 class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
+  bool _isSigningOut = false;
+
   @override
   void initState() {
     super.initState();
@@ -62,6 +105,7 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
 
     return Scaffold(
       appBar: AppBar(title: Text(title)),
+      drawer: _buildUserDrawer(context),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -185,6 +229,74 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
             );
           },
         ),
+      ),
+    );
+  }
+
+  Widget _buildUserDrawer(BuildContext context) {
+    final user = ref.read(authProvider);
+    
+    return Drawer(
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          DrawerHeader(
+            decoration: BoxDecoration(
+              color: Colors.teal.shade600,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.account_circle,
+                  size: 48,
+                  color: Colors.white,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Logged In',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  user?.email ?? 'Unknown',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.logout),
+            title: _isSigningOut
+                ? const Text('Signing out...')
+                : const Text('Logout'),
+            onTap: _isSigningOut
+                ? null
+                : () async {
+                    final navigator = Navigator.of(context);
+                    final router = GoRouter.of(context);
+                    setState(() {
+                      _isSigningOut = true;
+                    });
+                    navigator.pop();
+                    await ref.read(authProvider.notifier).signOut();
+                    if (!mounted) return;
+                    setState(() {
+                      _isSigningOut = false;
+                    });
+                    router.go('/login');
+                  },
+          ),
+        ],
       ),
     );
   }
