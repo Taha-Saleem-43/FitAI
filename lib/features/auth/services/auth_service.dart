@@ -2,6 +2,7 @@ import 'package:crypto/crypto.dart';
 import 'package:hive/hive.dart';
 import 'package:fitai/features/auth/models/user.dart';
 import 'package:fitai/features/auth/models/user_adapter.dart';
+import 'package:flutter/foundation.dart';
 
 class AuthService {
   static const String _userBoxName = 'users';
@@ -105,7 +106,7 @@ class AuthService {
     try {
       await _sessionBox.delete(_currentUserKey);
     } catch (e) {
-      print(e.toString());
+        debugPrint('Sign out error: $e');
     }
   }
 }

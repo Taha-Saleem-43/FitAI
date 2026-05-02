@@ -28,7 +28,4 @@ class AppUserAdapter extends TypeAdapter<AppUser> {
     writer.writeByte(2);
     writer.write(obj.displayName);
   }
-
-  @override
-  bool isAdapterFor(Object obj) => obj is AppUser;
 }

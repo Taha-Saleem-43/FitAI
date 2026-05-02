@@ -71,10 +71,12 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
     if (error == null) {
       // Signup successful, redirect to login page
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Signup successful! Please log in.')),
-      );
-      context.go('/login');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Signup successful! Please log in.')),
+        );
+        context.go('/login');
+      }
     } else {
       setState(() => _errorMessage = error);
     }

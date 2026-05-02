@@ -61,7 +61,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() => _isLoading = false);
 
     if (error == null) {
-      context.go('/');
+        if (mounted) {
+          context.go('/');
+        }
     } else {
       setState(() => _errorMessage = error);
     }
