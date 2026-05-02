@@ -22,12 +22,10 @@ dependencies:
   # Navigation
   go_router: ^17.2.2
 
-  # Local Database
-  hive_flutter: ^1.1.0
-  hive: ^2.2.3
-
-  # Password hashing
-  crypto: ^3.0.3
+  # Firebase
+  firebase_core: ^2.32.0
+  firebase_auth: ^4.20.0
+  firebase_database: ^10.3.0
 
   # HTTP for Gemini chatbot
   http: ^1.2.0
@@ -36,14 +34,6 @@ dependencies:
   flutter_local_notifications: ^21.0.0
   workmanager: ^0.9.0+3
 
-  # Firebase - Removed, using Hive instead
-  # firebase_core: ^4.7.0
-  # firebase_auth: ^6.4.0
-  # cloud_firestore: ^6.3.0
-  # firebase_crashlytics: ^5.2.0
-
-  # Password hashing - Removed, using crypto package
-
   # UI
   lottie: ^3.1.0
   fl_chart: ^1.2.0
@@ -51,8 +41,7 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  hive_generator: ^2.0.1
-  build_runner: ^2.4.8
+  firebase_core_platform_interface: ^5.4.2
   flutter_lints: ^6.0.0
 
 flutter:
