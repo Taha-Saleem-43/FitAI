@@ -1,6 +1,8 @@
 enum ExerciseType {
   squat,
   pushup,
+  lunge,
+  plank,
 }
 
 extension ExerciseTypeX on ExerciseType {
@@ -10,6 +12,10 @@ extension ExerciseTypeX on ExerciseType {
         return 'Squat';
       case ExerciseType.pushup:
         return 'Push-Up';
+      case ExerciseType.lunge:
+        return 'Lunge';
+      case ExerciseType.plank:
+        return 'Plank';
     }
   }
 
@@ -19,6 +25,10 @@ extension ExerciseTypeX on ExerciseType {
         return 'FitAI Squat Tracker';
       case ExerciseType.pushup:
         return 'FitAI Push-Up Tracker';
+      case ExerciseType.lunge:
+        return 'FitAI Lunge Tracker';
+      case ExerciseType.plank:
+        return 'FitAI Plank Tracker';
     }
   }
 
@@ -28,6 +38,10 @@ extension ExerciseTypeX on ExerciseType {
         return 'Phone placement: side view, full body visible, phone at hip height';
       case ExerciseType.pushup:
         return 'Phone placement: side view, full body visible, floor-level side angle preferred';
+      case ExerciseType.lunge:
+        return 'Phone placement: side view, full body visible, keep one leg clearly forward';
+      case ExerciseType.plank:
+        return 'Phone placement: side view at floor height, keep shoulders, hips, and ankles visible';
     }
   }
 
@@ -37,6 +51,10 @@ extension ExerciseTypeX on ExerciseType {
         return 'Knee Angle';
       case ExerciseType.pushup:
         return 'Elbow Angle';
+      case ExerciseType.lunge:
+        return 'Lead Knee Angle';
+      case ExerciseType.plank:
+        return 'Body Line Angle';
     }
   }
 }
