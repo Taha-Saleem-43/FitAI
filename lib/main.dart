@@ -19,12 +19,22 @@ void main() async {
   runApp(const ProviderScope(child: FitAiApp()));
 }
 
-class FitAiApp extends ConsumerWidget {
+class FitAiApp extends ConsumerStatefulWidget {
   const FitAiApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final router = GoRouter(
+  ConsumerState<FitAiApp> createState() => _FitAiAppState();
+}
+
+class _FitAiAppState extends ConsumerState<FitAiApp> {
+  late final GoRouter _router;
+
+  @override
+  void initState() {
+    super.initState();
+    final notifier = ref.read(routerNotifierProvider);
+    _router = GoRouter(
+      refreshListenable: notifier,
       routes: [
         GoRoute(
           path: '/login',
@@ -57,7 +67,16 @@ class FitAiApp extends ConsumerWidget {
         return null;
       },
     );
+  }
 
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return MaterialApp.router(
       title: 'FitAI',
       debugShowCheckedModeBanner: false,
@@ -65,7 +84,7 @@ class FitAiApp extends ConsumerWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
         useMaterial3: true,
       ),
-      routerConfig: router,
+      routerConfig: _router,
     );
   }
 }

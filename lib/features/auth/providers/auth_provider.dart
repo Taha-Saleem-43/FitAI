@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitai/features/auth/models/user.dart';
 import 'package:fitai/features/auth/services/auth_service.dart';
@@ -60,3 +61,16 @@ class AuthNotifier extends StateNotifier<AppUser?> {
     state = null;
   }
 }
+
+/// A [ChangeNotifier] that calls [notifyListeners] whenever [authProvider]
+/// changes, so GoRouter's [refreshListenable] can trigger redirect re-evaluation
+/// in response to login / logout events.
+class RouterNotifier extends ChangeNotifier {
+  RouterNotifier(Ref ref) {
+    ref.listen<AppUser?>(authProvider, (_, __) => notifyListeners());
+  }
+}
+
+final routerNotifierProvider = ChangeNotifierProvider<RouterNotifier>((ref) {
+  return RouterNotifier(ref);
+});
