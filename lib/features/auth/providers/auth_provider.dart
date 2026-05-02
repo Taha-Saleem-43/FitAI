@@ -66,8 +66,16 @@ class AuthNotifier extends StateNotifier<AppUser?> {
 /// changes, so GoRouter's [refreshListenable] can trigger redirect re-evaluation
 /// in response to login / logout events.
 class RouterNotifier extends ChangeNotifier {
+  late final ProviderSubscription<AppUser?> _subscription;
+
   RouterNotifier(Ref ref) {
-    ref.listen<AppUser?>(authProvider, (_, __) => notifyListeners());
+    _subscription = ref.listen<AppUser?>(authProvider, (_, __) => notifyListeners());
+  }
+
+  @override
+  void dispose() {
+    _subscription.close();
+    super.dispose();
   }
 }
 
