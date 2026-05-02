@@ -1,25 +1,20 @@
 import 'package:camera/camera.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hive_flutter/hive_flutter.dart';
 
 import 'core/models/analysis_result.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/auth/screens/login_screen.dart';
+import 'features/auth/screens/profile_setup_screen.dart';
 import 'features/auth/screens/signup_screen.dart';
 import 'features/fitness_tracker/providers/tracker_provider.dart';
 import 'features/fitness_tracker/utils/feedback_engine.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
-  // Initialize Hive
-  await Hive.initFlutter();
-  
-  // Initialize Auth Service
-  await initializeAuthService();
-  
+  await Firebase.initializeApp();
   runApp(const ProviderScope(child: FitAiApp()));
 }
 
@@ -37,6 +32,10 @@ class FitAiApp extends ConsumerWidget {
         GoRoute(
           path: '/signup',
           builder: (context, state) => const SignupScreen(),
+        ),
+        GoRoute(
+          path: '/profile-setup',
+          builder: (context, state) => const ProfileSetupScreen(),
         ),
         GoRoute(
           path: '/',
@@ -78,6 +77,8 @@ class TrackerHomePage extends ConsumerStatefulWidget {
 }
 
 class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
+  bool _isSigningOut = false;
+
   @override
   void initState() {
     super.initState();
@@ -250,12 +251,25 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
           ),
           ListTile(
             leading: const Icon(Icons.logout),
-            title: const Text('Logout'),
-            onTap: () {
-              ref.read(authProvider.notifier).signOut();
-              Navigator.pop(context);
-              context.go('/login');
-            },
+            title: _isSigningOut
+                ? const Text('Signing out...')
+                : const Text('Logout'),
+            onTap: _isSigningOut
+                ? null
+                : () async {
+                    final navigator = Navigator.of(context);
+                    final router = GoRouter.of(context);
+                    setState(() {
+                      _isSigningOut = true;
+                    });
+                    navigator.pop();
+                    await ref.read(authProvider.notifier).signOut();
+                    if (!mounted) return;
+                    setState(() {
+                      _isSigningOut = false;
+                    });
+                    router.go('/login');
+                  },
           ),
         ],
       ),
