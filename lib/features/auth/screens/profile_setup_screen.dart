@@ -172,23 +172,43 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                 currentStep: _currentStep,
                 onStepContinue: _onStepContinue,
                 onStepCancel: _onStepCancel,
+                controlsBuilder: (context, details) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_errorMessage != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            _errorMessage!,
+                            style: const TextStyle(color: Colors.red),
+                          ),
+                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _isSaving
+                                ? const Center(child: CircularProgressIndicator())
+                                : ElevatedButton(
+                                    onPressed: details.onStepContinue,
+                                    child: Text(_currentStep < 2 ? 'Continue' : 'Finish'),
+                                  ),
+                          ),
+                          if (_currentStep > 0) ...[
+                            const SizedBox(width: 12),
+                            TextButton(
+                              onPressed: details.onStepCancel,
+                              child: const Text('Back'),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  );
+                },
                 steps: _steps,
               ),
             ),
-            if (_errorMessage != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(
-                  _errorMessage!,
-                  style: const TextStyle(color: Colors.red),
-                ),
-              ),
-            _isSaving
-                ? const CircularProgressIndicator()
-                : ElevatedButton(
-                    onPressed: _onStepContinue,
-                    child: Text(_currentStep < 2 ? 'Continue' : 'Finish'),
-                  ),
           ],
         ),
       ),

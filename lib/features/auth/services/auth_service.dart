@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:flutter/foundation.dart';
 import 'package:fitai/features/auth/models/user.dart';
 
 class AuthService {
@@ -9,11 +10,16 @@ class AuthService {
   Stream<AppUser?> get user {
     return _auth.authStateChanges().asyncMap((firebaseUser) async {
       if (firebaseUser == null) return null;
-      final snapshot = await _database.ref('users/${firebaseUser.uid}').get();
-      if (!snapshot.exists || snapshot.value == null) {
+      try {
+        final snapshot = await _database.ref('users/${firebaseUser.uid}').get();
+        if (!snapshot.exists || snapshot.value == null) {
+          return AppUser(uid: firebaseUser.uid, email: firebaseUser.email ?? '');
+        }
+        return AppUser.fromMap(Map<String, dynamic>.from(snapshot.value as Map));
+      } catch (e) {
+        debugPrint('AuthService: failed to load user profile from DB: $e');
         return AppUser(uid: firebaseUser.uid, email: firebaseUser.email ?? '');
       }
-      return AppUser.fromMap(Map<String, dynamic>.from(snapshot.value as Map));
     });
   }
 
@@ -59,8 +65,13 @@ class AuthService {
   }
 
   Future<AppUser?> loadUserProfile(String uid) async {
-    final snapshot = await _database.ref('users/$uid').get();
-    if (!snapshot.exists || snapshot.value == null) return null;
-    return AppUser.fromMap(Map<String, dynamic>.from(snapshot.value as Map));
+    try {
+      final snapshot = await _database.ref('users/$uid').get();
+      if (!snapshot.exists || snapshot.value == null) return null;
+      return AppUser.fromMap(Map<String, dynamic>.from(snapshot.value as Map));
+    } catch (e) {
+      debugPrint('AuthService: loadUserProfile failed for uid $uid: $e');
+      return null;
+    }
   }
 }
