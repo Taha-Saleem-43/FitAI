@@ -25,6 +25,9 @@ dependencies:
   # Local Database
   hive_flutter: ^1.1.0
 
+  # Password hashing
+  crypto: ^3.0.3
+
   # HTTP for Gemini chatbot
   http: ^1.2.0
 
@@ -32,14 +35,13 @@ dependencies:
   flutter_local_notifications: ^21.0.0
   workmanager: ^0.9.0+3
 
-  # Firebase
-  firebase_core: ^4.7.0
-  firebase_auth: ^6.4.0
-  cloud_firestore: ^6.3.0
-  firebase_crashlytics: ^5.2.0
+  # Firebase - Removed, using Hive instead
+  # firebase_core: ^4.7.0
+  # firebase_auth: ^6.4.0
+  # cloud_firestore: ^6.3.0
+  # firebase_crashlytics: ^5.2.0
 
-  # Password hashing
-  bcrypt: ^1.1.3
+  # Password hashing - Removed, using crypto package
 
   # UI
   lottie: ^3.1.0
