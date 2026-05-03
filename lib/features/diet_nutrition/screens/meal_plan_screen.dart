@@ -7,6 +7,13 @@ import '../providers/diet_provider.dart';
 class MealPlanScreen extends ConsumerWidget {
   const MealPlanScreen({super.key});
 
+  static const List<String> _mealSlotLabels = [
+    'Breakfast',
+    'Lunch',
+    'Dinner',
+    'Snack',
+  ];
+
   Future<void> _showReplacementSheet(
     BuildContext context,
     WidgetRef ref,
@@ -127,6 +134,9 @@ class MealPlanScreen extends ConsumerWidget {
                   itemCount: state.plan!.length,
                   itemBuilder: (context, idx) {
                     final meal = state.plan![idx];
+                    final mealLabel = idx < _mealSlotLabels.length
+                        ? _mealSlotLabels[idx]
+                        : meal.name;
                     return Card(
                       margin: const EdgeInsets.symmetric(vertical: 8),
                       child: Padding(
@@ -137,7 +147,7 @@ class MealPlanScreen extends ConsumerWidget {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(meal.name,
+                                Text(mealLabel,
                                     style: const TextStyle(
                                         fontWeight: FontWeight.w700,
                                         fontSize: 16)),
