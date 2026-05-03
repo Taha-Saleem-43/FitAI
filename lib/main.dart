@@ -23,8 +23,16 @@ class FitAiApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final authState = ref.watch(authStateProvider);
+    final authUser = authState.asData?.value;
+    final isAuthLoading = authState.isLoading;
+
     final router = GoRouter(
       routes: [
+        GoRoute(
+          path: '/splash',
+          builder: (context, state) => const AuthLoadingScreen(),
+        ),
         GoRoute(
           path: '/login',
           builder: (context, state) => const LoginScreen(),
@@ -43,14 +51,24 @@ class FitAiApp extends ConsumerWidget {
         ),
       ],
       redirect: (context, state) {
-        final user = ref.read(authProvider);
-        final isLoggedIn = user != null;
+        final isLoggedIn = authUser != null;
         final isAuthRoute = state.matchedLocation == '/login' || state.matchedLocation == '/signup';
+        final isSplashRoute = state.matchedLocation == '/splash';
+
+        if (isAuthLoading) {
+          return isSplashRoute ? null : '/splash';
+        }
 
         if (!isLoggedIn && !isAuthRoute) {
           return '/login';
         }
+        if (!isLoggedIn && isSplashRoute) {
+          return '/login';
+        }
         if (isLoggedIn && isAuthRoute) {
+          return '/';
+        }
+        if (isLoggedIn && isSplashRoute) {
           return '/';
         }
         return null;
@@ -65,6 +83,26 @@ class FitAiApp extends ConsumerWidget {
         useMaterial3: true,
       ),
       routerConfig: router,
+    );
+  }
+}
+
+class AuthLoadingScreen extends StatelessWidget {
+  const AuthLoadingScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 16),
+            Text('Checking login status...'),
+          ],
+        ),
+      ),
     );
   }
 }
