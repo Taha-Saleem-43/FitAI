@@ -67,7 +67,10 @@ class PushupAnalyser extends BaseAnalyser {
 
     final avgShoulderY = (lShoulder.y + rShoulder.y) / 2;
     final isMoving = checkMotion(avgShoulderY);
-    final isCountReady = true;
+    // Block rep counting when the body is severely sagging — the threshold
+    // was defined but never wired up until now.
+    final isCountReady = avgBodyLineAngle == null ||
+        avgBodyLineAngle >= PushupThresholds.countReadyBodyLineMinAngle;
 
     final mistakes = _evaluateForm(
       elbowAngle: avgElbowAngle,
@@ -76,6 +79,7 @@ class PushupAnalyser extends BaseAnalyser {
       lElbow: lElbow,
       rShoulder: rShoulder,
       rElbow: rElbow,
+      phase: _stateMachine.phaseLabel,
     );
     currentFormScore = (100 - mistakes.length * 10).clamp(0, 100);
 
@@ -116,6 +120,7 @@ class PushupAnalyser extends BaseAnalyser {
     required PoseLandmark lElbow,
     required PoseLandmark rShoulder,
     required PoseLandmark rElbow,
+    required String phase,
   }) {
     final mistakes = <String>[];
 
@@ -124,7 +129,9 @@ class PushupAnalyser extends BaseAnalyser {
       mistakes.add('Keep your body straight from shoulders to ankles');
     }
 
-    if (elbowAngle > PushupThresholds.depthWarnLow &&
+    // Only prompt for more depth while going down — not while ascending.
+    if (phase == 'Going down' &&
+        elbowAngle > PushupThresholds.depthWarnLow &&
         elbowAngle < PushupThresholds.depthWarnHigh) {
       mistakes.add('Go lower and bend elbows more');
     }

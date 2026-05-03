@@ -57,15 +57,24 @@ class SquatAnalyser extends BaseAnalyser {
     final lAnkle  = map[PoseLandmarkType.leftAnkle]!;
     final rAnkle  = map[PoseLandmarkType.rightAnkle]!;
     final lShoulder = map[PoseLandmarkType.leftShoulder];
+    final rShoulder = map[PoseLandmarkType.rightShoulder];
 
     // ── Step 4: Calculate angles ───────────────────────────────────
     final leftKneeAngle  = kneeAngle(hip: lHip, knee: lKnee, ankle: lAnkle);
     final rightKneeAngle = kneeAngle(hip: rHip, knee: rKnee, ankle: rAnkle);
     final avgKneeAngle   = (leftKneeAngle + rightKneeAngle) / 2;
 
+    // Pick the shoulder with higher ML Kit confidence for the back angle —
+    // the near-camera side is usually more reliable.
+    final useLeft = (lShoulder?.likelihood ?? 0) >= (rShoulder?.likelihood ?? 0);
+    final backShoulder = useLeft ? lShoulder : rShoulder;
+    final backHip  = useLeft ? lHip  : rHip;
+    final backKnee = useLeft ? lKnee : rKnee;
+
     double? spine;
-    if (lShoulder != null) {
-      spine = backAngle(shoulder: lShoulder, hip: lHip, knee: lKnee);
+    if (backShoulder != null &&
+        backShoulder.likelihood >= SquatThresholds.landmarkMinConfidence) {
+      spine = backAngle(shoulder: backShoulder, hip: backHip, knee: backKnee);
     }
 
     // ── Step 5: Check motion ───────────────────────────────────────
@@ -80,6 +89,7 @@ class SquatAnalyser extends BaseAnalyser {
       lAnkle: lAnkle,
       rKnee: rKnee,
       rAnkle: rAnkle,
+      phase: _stateMachine.phaseLabel,
     );
     currentFormScore = (100 - mistakes.length * 10).clamp(0, 100);
 
@@ -124,6 +134,7 @@ class SquatAnalyser extends BaseAnalyser {
     required PoseLandmark lAnkle,
     required PoseLandmark rKnee,
     required PoseLandmark rAnkle,
+    required String phase,
   }) {
     final mistakes = <String>[];
     const t = SquatThresholds.kneeToeTolerance;
@@ -144,8 +155,10 @@ class SquatAnalyser extends BaseAnalyser {
       mistakes.add('Keep your back straight');
     }
 
-    // Insufficient depth — warn only when descending near but not reaching bottom
-    if (kneeAngle > SquatThresholds.depthWarnLow &&
+    // Only prompt for more depth while going down — telling the user to go
+    // deeper while they're ascending is incorrect and confusing.
+    if (phase == 'Going down' &&
+        kneeAngle > SquatThresholds.depthWarnLow &&
         kneeAngle < SquatThresholds.depthWarnHigh) {
       mistakes.add('Go lower — reach parallel');
     }

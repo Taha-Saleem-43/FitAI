@@ -7,7 +7,13 @@ import 'base_analyser.dart';
 
 /// Lunge-specific analyser using the lead knee angle.
 class LungeAnalyser extends BaseAnalyser {
-  final RepStateMachine _stateMachine = RepStateMachine();
+  // Explicitly pass LungeThresholds so the FSM uses the correct angles
+  // rather than inheriting SquatThresholds defaults.
+  final RepStateMachine _stateMachine = RepStateMachine(
+    downAngle: LungeThresholds.kneeDownAngle,
+    upAngle: LungeThresholds.kneeUpAngle,
+    hysteresis: LungeThresholds.hysteresis,
+  );
 
   @override
   AnalysisResult analyse(List<PoseLandmark> landmarks) {
@@ -73,6 +79,7 @@ class LungeAnalyser extends BaseAnalyser {
       torsoAngle: torsoAngle,
       leadKnee: leadKnee,
       leadAnkle: leadAnkle,
+      phase: _stateMachine.phaseLabel,
     );
     currentFormScore = (100 - mistakes.length * 10).clamp(0, 100);
 
@@ -114,10 +121,13 @@ class LungeAnalyser extends BaseAnalyser {
     required double torsoAngle,
     required PoseLandmark leadKnee,
     required PoseLandmark leadAnkle,
+    required String phase,
   }) {
     final mistakes = <String>[];
 
-    if (leadKneeAngle > LungeThresholds.depthWarnLow &&
+    // Only prompt for more depth while actively going down — not on the way up
+    if (phase == 'Going down' &&
+        leadKneeAngle > LungeThresholds.depthWarnLow &&
         leadKneeAngle < LungeThresholds.depthWarnHigh) {
       mistakes.add('Go lower until your lead knee bends more');
     }

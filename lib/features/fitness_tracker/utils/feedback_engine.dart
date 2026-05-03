@@ -11,14 +11,14 @@ class FeedbackEngine {
       return result.invalidReason ?? 'Adjust your position';
     }
 
+    // Rep just completed — celebrate before showing any form note
+    if (result.repCompleted) {
+      return _repCompleteMessage(result.repCount);
+    }
+
     // Form mistakes — show the most important one
     if (result.mistakes.isNotEmpty) {
       return result.mistakes.first;
-    }
-
-    // Rep just completed — celebrate
-    if (result.repCompleted) {
-      return _repCompleteMessage(result.repCount);
     }
 
     // Phase-based encouragement
