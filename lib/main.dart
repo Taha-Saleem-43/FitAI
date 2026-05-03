@@ -34,8 +34,16 @@ class FitAiApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider);
+    final authState = ref.watch(authStateProvider);
+    final authUser = authState.asData?.value;
+    final isAuthLoading = authState.isLoading;
+
     final router = GoRouter(
       routes: [
+        GoRoute(
+          path: '/splash',
+          builder: (context, state) => const AuthLoadingScreen(),
+        ),
         GoRoute(
           path: '/login',
           builder: (context, state) => const LoginScreen(),
@@ -62,12 +70,13 @@ class FitAiApp extends ConsumerWidget {
         ),
       ],
       redirect: (context, state) {
-        final isLoggedIn = user != null;
-        final isProfileComplete = user?.fullName != null;
-        final isAuthRoute =
-            state.matchedLocation == '/login' ||
-            state.matchedLocation == '/signup' ||
-            state.matchedLocation == '/profile-setup';
+        final isLoggedIn = authUser != null;
+        final isAuthRoute = state.matchedLocation == '/login' || state.matchedLocation == '/signup';
+        final isSplashRoute = state.matchedLocation == '/splash';
+
+        if (isAuthLoading) {
+          return isSplashRoute ? null : '/splash';
+        }
 
         if (!isLoggedIn && !isAuthRoute) {
           return '/login';
@@ -79,10 +88,16 @@ class FitAiApp extends ConsumerWidget {
               : '/profile-setup';
         }
 
+        if (!isLoggedIn && isSplashRoute) {
+          return '/login';
+        }
         if (isLoggedIn && isProfileComplete && isAuthRoute) {
           return '/';
         }
 
+        if (isLoggedIn && isSplashRoute) {
+          return '/';
+        }
         return null;
       },
     );
@@ -95,6 +110,26 @@ class FitAiApp extends ConsumerWidget {
         useMaterial3: true,
       ),
       routerConfig: router,
+    );
+  }
+}
+
+class AuthLoadingScreen extends StatelessWidget {
+  const AuthLoadingScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 16),
+            Text('Checking login status...'),
+          ],
+        ),
+      ),
     );
   }
 }
