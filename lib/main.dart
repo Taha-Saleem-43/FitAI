@@ -28,6 +28,7 @@ class FitAiApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authProvider);
     final router = GoRouter(
       routes: [
         GoRoute(
@@ -56,7 +57,6 @@ class FitAiApp extends ConsumerWidget {
         ),
       ],
       redirect: (context, state) {
-        final user = ref.read(authProvider);
         final isLoggedIn = user != null;
         final isProfileComplete = user?.fullName != null;
         final isAuthRoute =
@@ -67,21 +67,17 @@ class FitAiApp extends ConsumerWidget {
         if (!isLoggedIn && !isAuthRoute) {
           return '/login';
         }
-        
-        if (isLoggedIn && isAuthRoute) {
-          // If profile is not complete, keep them on profile-setup
-          if (!isProfileComplete && state.matchedLocation == '/profile-setup') {
-            return null;
-          }
-          // If profile is complete or trying to access login/signup, go to home
+
+        if (isLoggedIn && !isProfileComplete) {
+          return state.matchedLocation == '/profile-setup'
+              ? null
+              : '/profile-setup';
+        }
+
+        if (isLoggedIn && isProfileComplete && isAuthRoute) {
           return '/';
         }
-        
-        // If logged in but profile not complete, redirect to profile-setup
-        if (isLoggedIn && !isProfileComplete) {
-          return '/profile-setup';
-        }
-        
+
         return null;
       },
     );

@@ -34,7 +34,7 @@ class AuthNotifier extends StateNotifier<AppUser?> {
   Future<String?> signUp(String email, String password) async {
     final error = await _authService.signUpWithEmailAndPassword(email, password);
     if (error == null) {
-      state = _authService.currentUser;
+      state = await _authService.loadCurrentUserProfile();
     }
     return error;
   }
@@ -42,7 +42,7 @@ class AuthNotifier extends StateNotifier<AppUser?> {
   Future<String?> signIn(String email, String password) async {
     final error = await _authService.signInWithEmailAndPassword(email, password);
     if (error == null) {
-      state = _authService.currentUser;
+      state = await _authService.loadCurrentUserProfile();
     }
     return error;
   }

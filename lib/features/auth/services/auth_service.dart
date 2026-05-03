@@ -23,6 +23,16 @@ class AuthService {
     return AppUser(uid: firebaseUser.uid, email: firebaseUser.email ?? '');
   }
 
+  Future<AppUser?> loadCurrentUserProfile() async {
+    final firebaseUser = _auth.currentUser;
+    if (firebaseUser == null) return null;
+    final profile = await loadUserProfile(firebaseUser.uid);
+    if (profile != null) {
+      return profile;
+    }
+    return AppUser(uid: firebaseUser.uid, email: firebaseUser.email ?? '');
+  }
+
   Future<String?> signUpWithEmailAndPassword(String email, String password) async {
     try {
       await _auth.createUserWithEmailAndPassword(email: email, password: password);
