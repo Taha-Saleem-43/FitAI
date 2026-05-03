@@ -1,37 +1,105 @@
 import 'package:camera/camera.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-
-import 'features/diet_nutrition/hive_adapters.dart';
+import 'package:go_router/go_router.dart';
 
 import 'core/models/analysis_result.dart';
 import 'core/models/exercise_type.dart';
+import 'features/auth/providers/auth_provider.dart';
+import 'features/auth/screens/login_screen.dart';
+import 'features/auth/screens/profile_setup_screen.dart';
+import 'features/auth/screens/signup_screen.dart';
+import 'features/auth/screens/profile_view_screen.dart';
+import 'features/auth/screens/edit_profile_screen.dart';
 import 'features/fitness_tracker/providers/tracker_provider.dart';
 import 'features/fitness_tracker/utils/feedback_engine.dart';
+import 'features/diet_nutrition/hive_adapters.dart';
 import 'features/diet_nutrition/screens/onboarding_screen.dart';
 import 'features/diet_nutrition/screens/meal_plan_screen.dart';
+import 'features/fitness_tracker/utils/preview_coordinate_mapper.dart';
+import 'features/fitness_tracker/widgets/pose_overlay_painter.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Hive.initFlutter();
   HiveAdapters.registerAll();
+  await Firebase.initializeApp();
   runApp(const ProviderScope(child: FitAiApp()));
 }
 
-class FitAiApp extends StatelessWidget {
+class FitAiApp extends ConsumerWidget {
   const FitAiApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/login',
+          builder: (context, state) => const LoginScreen(),
+        ),
+        GoRoute(
+          path: '/signup',
+          builder: (context, state) => const SignupScreen(),
+        ),
+        GoRoute(
+          path: '/profile-setup',
+          builder: (context, state) => const ProfileSetupScreen(),
+        ),
+        GoRoute(
+          path: '/profile',
+          builder: (context, state) => const ProfileViewScreen(),
+        ),
+        GoRoute(
+          path: '/edit-profile',
+          builder: (context, state) => const EditProfileScreen(),
+        ),
+        GoRoute(
+          path: '/',
+          builder: (context, state) => const TrackerHomePage(),
+        ),
+      ],
+      redirect: (context, state) {
+        final user = ref.read(authProvider);
+        final isLoggedIn = user != null;
+        final isProfileComplete = user?.fullName != null;
+        final isAuthRoute =
+            state.matchedLocation == '/login' ||
+            state.matchedLocation == '/signup' ||
+            state.matchedLocation == '/profile-setup';
+
+        if (!isLoggedIn && !isAuthRoute) {
+          return '/login';
+        }
+        
+        if (isLoggedIn && isAuthRoute) {
+          // If profile is not complete, keep them on profile-setup
+          if (!isProfileComplete && state.matchedLocation == '/profile-setup') {
+            return null;
+          }
+          // If profile is complete or trying to access login/signup, go to home
+          return '/';
+        }
+        
+        // If logged in but profile not complete, redirect to profile-setup
+        if (isLoggedIn && !isProfileComplete) {
+          return '/profile-setup';
+        }
+        
+        return null;
+      },
+    );
+
+    return MaterialApp.router(
       title: 'FitAI',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
         useMaterial3: true,
       ),
-      home: const TrackerHomePage(),
+      routerConfig: router,
     );
   }
 }
@@ -44,6 +112,8 @@ class TrackerHomePage extends ConsumerStatefulWidget {
 }
 
 class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
+  bool _isSigningOut = false;
+
   @override
   void initState() {
     super.initState();
@@ -73,16 +143,26 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
         actions: [
           IconButton(
             tooltip: 'Meal Plan',
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MealPlanScreen())),
             icon: const Icon(Icons.restaurant_menu),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const MealPlanScreen()),
+            ),
           ),
           IconButton(
             tooltip: 'Onboarding',
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OnboardingScreen())),
             icon: const Icon(Icons.app_registration),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const OnboardingScreen()),
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.account_circle),
+            onPressed: () => context.push('/profile'),
+            tooltip: 'View Profile',
           ),
         ],
       ),
+      drawer: _buildUserDrawer(context),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -210,6 +290,84 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
     );
   }
 
+  Widget _buildUserDrawer(BuildContext context) {
+    final user = ref.read(authProvider);
+    
+    return Drawer(
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          DrawerHeader(
+            decoration: BoxDecoration(
+              color: Colors.teal.shade600,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.account_circle,
+                  size: 48,
+                  color: Colors.white,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Welcome',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  user?.fullName ?? user?.email ?? 'User',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 2,
+                ),
+              ],
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.person_outline),
+            title: const Text('View Profile'),
+            onTap: () {
+              Navigator.pop(context);
+              context.push('/profile');
+            },
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.logout),
+            title: _isSigningOut
+                ? const Text('Signing out...')
+                : const Text('Logout'),
+            onTap: _isSigningOut
+                ? null
+                : () async {
+                    final navigator = Navigator.of(context);
+                    final router = GoRouter.of(context);
+                    setState(() {
+                      _isSigningOut = true;
+                    });
+                    navigator.pop();
+                    await ref.read(authProvider.notifier).signOut();
+                    if (!mounted) return;
+                    setState(() {
+                      _isSigningOut = false;
+                    });
+                    router.go('/login');
+                  },
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPreview({
     required TrackerState state,
     required CameraController? controller,
@@ -234,22 +392,78 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
       fit: StackFit.expand,
       children: [
         CameraPreview(controller),
+        if (state.frameWidth != null &&
+            state.frameHeight != null &&
+            state.frameRotation != null &&
+            state.poseLandmarks.isNotEmpty)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: PoseOverlayPainter(
+                  landmarks: state.poseLandmarks,
+                  frameWidth: state.frameWidth!,
+                  frameHeight: state.frameHeight!,
+                  rotation: state.frameRotation!,
+                ),
+              ),
+            ),
+          ),
         Positioned.fill(
           child: IgnorePointer(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final boxWidth = constraints.maxWidth * 0.78;
-                final boxHeight = constraints.maxHeight * 0.82;
+                final dynamicBox = state.skeletonBoundingBox;
+                final canvasSize = Size(
+                  constraints.maxWidth,
+                  constraints.maxHeight,
+                );
+                final previewRect = state.frameWidth != null &&
+                        state.frameHeight != null &&
+                        state.frameRotation != null
+                    ? PreviewCoordinateMapper.previewRect(
+                        canvasSize: canvasSize,
+                        frameWidth: state.frameWidth!,
+                        frameHeight: state.frameHeight!,
+                        rotation: state.frameRotation!,
+                      )
+                    : Rect.fromCenter(
+                        center: Offset(
+                          constraints.maxWidth / 2,
+                          constraints.maxHeight / 2,
+                        ),
+                        width: constraints.maxWidth,
+                        height: constraints.maxHeight,
+                      );
+                final fallbackWidth = previewRect.width * 0.78;
+                final fallbackHeight = previewRect.height * 0.82;
+                final boxWidth = dynamicBox == null
+                    ? fallbackWidth
+                    : previewRect.width * dynamicBox.width;
+                final boxHeight = dynamicBox == null
+                    ? fallbackHeight
+                    : previewRect.height * dynamicBox.height;
+                final boxLeft = dynamicBox == null
+                    ? previewRect.left + ((previewRect.width - boxWidth) / 2)
+                    : previewRect.left + (previewRect.width * dynamicBox.left);
+                final boxTop = dynamicBox == null
+                    ? previewRect.top + ((previewRect.height - boxHeight) / 2)
+                    : previewRect.top + (previewRect.height * dynamicBox.top);
 
-                return Center(
-                  child: Container(
-                    width: boxWidth,
-                    height: boxHeight,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: borderColor, width: 4),
-                      borderRadius: BorderRadius.circular(18),
+                return Stack(
+                  children: [
+                    Positioned(
+                      left: boxLeft,
+                      top: boxTop,
+                      child: Container(
+                        width: boxWidth,
+                        height: boxHeight,
+                        decoration: BoxDecoration(
+                          border: Border.all(color: borderColor, width: 4),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 );
               },
             ),

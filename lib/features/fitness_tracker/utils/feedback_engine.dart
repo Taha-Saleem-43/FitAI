@@ -27,7 +27,7 @@ class FeedbackEngine {
 
   static String _phaseMessage(String phase, int score) {
     switch (phase) {
-      case 'Standing':   return 'Ready — start your squat';
+      case 'Standing':   return 'Ready — begin the movement';
       case 'Plank':      return 'Brace your core — begin when ready';
       case 'Going down': return 'Good — keep going lower';
       case 'Hold':       return score >= 80
