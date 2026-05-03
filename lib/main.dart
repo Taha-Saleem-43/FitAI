@@ -16,7 +16,6 @@ import 'features/auth/screens/edit_profile_screen.dart';
 import 'features/fitness_tracker/providers/tracker_provider.dart';
 import 'features/fitness_tracker/utils/feedback_engine.dart';
 import 'features/diet_nutrition/hive_adapters.dart';
-import 'features/diet_nutrition/screens/onboarding_screen.dart';
 import 'features/diet_nutrition/screens/meal_plan_screen.dart';
 import 'features/fitness_tracker/utils/preview_coordinate_mapper.dart';
 import 'features/fitness_tracker/widgets/pose_overlay_painter.dart';
@@ -141,20 +140,6 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
       appBar: AppBar(
         title: Text(title),
         actions: [
-          IconButton(
-            tooltip: 'Meal Plan',
-            icon: const Icon(Icons.restaurant_menu),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const MealPlanScreen()),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Onboarding',
-            icon: const Icon(Icons.app_registration),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const OnboardingScreen()),
-            ),
-          ),
           IconButton(
             icon: const Icon(Icons.account_circle),
             onPressed: () => context.push('/profile'),
@@ -338,6 +323,16 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
             onTap: () {
               Navigator.pop(context);
               context.push('/profile');
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.restaurant_menu),
+            title: const Text('Meal Plan'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const MealPlanScreen()),
+              );
             },
           ),
           const Divider(),

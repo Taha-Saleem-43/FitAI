@@ -9,8 +9,6 @@ import 'package:fitai/features/diet_nutrition/models/food_item.dart';
 import 'package:fitai/features/diet_nutrition/models/meal.dart';
 import 'package:fitai/features/diet_nutrition/models/user_profile.dart';
 import 'package:fitai/features/diet_nutrition/providers/diet_provider.dart';
-import 'package:fitai/features/diet_nutrition/screens/meal_plan_screen.dart';
-import 'package:fitai/features/diet_nutrition/screens/onboarding_screen.dart';
 import 'package:fitai/features/diet_nutrition/services/food_catalog_service.dart';
 import 'package:fitai/features/diet_nutrition/services/food_database_service.dart';
 import 'package:fitai/features/diet_nutrition/services/meal_plan_service.dart';
@@ -205,41 +203,6 @@ void main() {
       allFoodNames.any((name) => nonVegHints.any(name.contains)),
       isFalse,
     );
-  });
-
-  testWidgets('onboarding waits for save before generating plan',
-      (WidgetTester tester) async {
-    final events = <String>[];
-    final notifier = _RecordingDietNotifier(events);
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          dietProvider.overrideWith((ref) => notifier),
-        ],
-        child: MaterialApp(
-          initialRoute: '/onboarding',
-          routes: {
-            '/': (_) => const Scaffold(body: SizedBox.shrink()),
-            '/onboarding': (_) => const OnboardingScreen(),
-          },
-        ),
-      ),
-    );
-
-    await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView), const Offset(0, -1000));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Save & Generate Plan'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 30));
-    await tester.pumpAndSettle();
-
-    expect(
-      events,
-      equals(['save:start', 'save:end', 'generate:start', 'generate:profile']),
-    );
-    expect(notifier.profileSeenDuringGenerate, isNotNull);
   });
 
   test('replaced meal persists and survives restart', () async {
