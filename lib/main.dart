@@ -2,6 +2,7 @@ import 'package:camera/camera.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:go_router/go_router.dart';
 
 import 'core/models/analysis_result.dart';
@@ -14,11 +15,15 @@ import 'features/auth/screens/profile_view_screen.dart';
 import 'features/auth/screens/edit_profile_screen.dart';
 import 'features/fitness_tracker/providers/tracker_provider.dart';
 import 'features/fitness_tracker/utils/feedback_engine.dart';
+import 'features/diet_nutrition/hive_adapters.dart';
+import 'features/diet_nutrition/screens/meal_plan_screen.dart';
 import 'features/fitness_tracker/utils/preview_coordinate_mapper.dart';
 import 'features/fitness_tracker/widgets/pose_overlay_painter.dart';
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Hive.initFlutter();
+  HiveAdapters.registerAll();
   await Firebase.initializeApp();
   runApp(const ProviderScope(child: FitAiApp()));
 }
@@ -314,6 +319,16 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
             onTap: () {
               Navigator.pop(context);
               context.push('/profile');
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.restaurant_menu),
+            title: const Text('Meal Plan'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const MealPlanScreen()),
+              );
             },
           ),
           const Divider(),
