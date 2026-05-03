@@ -10,6 +10,8 @@ import 'features/auth/providers/auth_provider.dart';
 import 'features/auth/screens/login_screen.dart';
 import 'features/auth/screens/profile_setup_screen.dart';
 import 'features/auth/screens/signup_screen.dart';
+import 'features/auth/screens/profile_view_screen.dart';
+import 'features/auth/screens/edit_profile_screen.dart';
 import 'features/fitness_tracker/providers/tracker_provider.dart';
 import 'features/fitness_tracker/utils/feedback_engine.dart';
 import 'features/fitness_tracker/utils/preview_coordinate_mapper.dart';
@@ -41,6 +43,14 @@ class FitAiApp extends ConsumerWidget {
           builder: (context, state) => const ProfileSetupScreen(),
         ),
         GoRoute(
+          path: '/profile',
+          builder: (context, state) => const ProfileViewScreen(),
+        ),
+        GoRoute(
+          path: '/edit-profile',
+          builder: (context, state) => const EditProfileScreen(),
+        ),
+        GoRoute(
           path: '/',
           builder: (context, state) => const TrackerHomePage(),
         ),
@@ -48,6 +58,7 @@ class FitAiApp extends ConsumerWidget {
       redirect: (context, state) {
         final user = ref.read(authProvider);
         final isLoggedIn = user != null;
+        final isProfileComplete = user?.fullName != null;
         final isAuthRoute =
             state.matchedLocation == '/login' ||
             state.matchedLocation == '/signup' ||
@@ -56,9 +67,21 @@ class FitAiApp extends ConsumerWidget {
         if (!isLoggedIn && !isAuthRoute) {
           return '/login';
         }
+        
         if (isLoggedIn && isAuthRoute) {
+          // If profile is not complete, keep them on profile-setup
+          if (!isProfileComplete && state.matchedLocation == '/profile-setup') {
+            return null;
+          }
+          // If profile is complete or trying to access login/signup, go to home
           return '/';
         }
+        
+        // If logged in but profile not complete, redirect to profile-setup
+        if (isLoggedIn && !isProfileComplete) {
+          return '/profile-setup';
+        }
+        
         return null;
       },
     );
@@ -109,7 +132,16 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
     final primaryAngleLabel = exerciseType.primaryAngleLabel;
 
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(
+        title: Text(title),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.account_circle),
+            onPressed: () => context.push('/profile'),
+            tooltip: 'View Profile',
+          ),
+        ],
+      ),
       drawer: _buildUserDrawer(context),
       body: SafeArea(
         child: LayoutBuilder(
@@ -260,7 +292,7 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Logged In',
+                  'Welcome',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 14,
@@ -268,17 +300,27 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  user?.email ?? 'Unknown',
+                  user?.fullName ?? user?.email ?? 'User',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                   ),
                   overflow: TextOverflow.ellipsis,
+                  maxLines: 2,
                 ),
               ],
             ),
           ),
+          ListTile(
+            leading: const Icon(Icons.person_outline),
+            title: const Text('View Profile'),
+            onTap: () {
+              Navigator.pop(context);
+              context.push('/profile');
+            },
+          ),
+          const Divider(),
           ListTile(
             leading: const Icon(Icons.logout),
             title: _isSigningOut
