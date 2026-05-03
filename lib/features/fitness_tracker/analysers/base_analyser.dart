@@ -1,17 +1,19 @@
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import '../../../core/interfaces/i_exercise_analyser.dart';
 import '../utils/angle_calculator.dart';
+import '../utils/angle_smoother.dart';
 import '../utils/landmark_validator.dart';
 
 /// Abstract base class for all exercise analysers.
-/// Provides shared helper methods for angle calculation and validation.
-/// Each exercise extends this and implements its own [analyse] logic.
+/// Provides shared helpers for angle calculation, EMA smoothing and rep
+/// scoring. Each exercise extends this and implements its own [analyse].
 ///
 /// OOP hierarchy:
 ///   BaseAnalyser (abstract)
 ///     ├── SquatAnalyser
-///     ├── PushupAnalyser  (future)
-///     └── PlankAnalyser   (future)
+///     ├── PushupAnalyser
+///     ├── LungeAnalyser
+///     └── PlankAnalyser
 abstract class BaseAnalyser implements IExerciseAnalyser {
   @override
   int repCount = 0;
@@ -20,12 +22,10 @@ abstract class BaseAnalyser implements IExerciseAnalyser {
   int currentFormScore = 100;
   final List<int> repScores = [];
 
-  /// Converts a flat landmark list into a typed map for easy lookup.
   Map<PoseLandmarkType, PoseLandmark> toMap(List<PoseLandmark> landmarks) {
     return {for (final l in landmarks) l.type: l};
   }
 
-  /// Calculates angle at the knee joint from hip, knee, ankle landmarks.
   double kneeAngle({
     required PoseLandmark hip,
     required PoseLandmark knee,
@@ -38,7 +38,6 @@ abstract class BaseAnalyser implements IExerciseAnalyser {
     );
   }
 
-  /// Calculates back angle from shoulder, hip, knee landmarks.
   double backAngle({
     required PoseLandmark shoulder,
     required PoseLandmark hip,
@@ -51,7 +50,6 @@ abstract class BaseAnalyser implements IExerciseAnalyser {
     );
   }
 
-  /// Calculates elbow angle from shoulder, elbow, wrist landmarks.
   double elbowAngle({
     required PoseLandmark shoulder,
     required PoseLandmark elbow,
@@ -64,19 +62,60 @@ abstract class BaseAnalyser implements IExerciseAnalyser {
     );
   }
 
-  /// Checks if user is actively moving vs standing idle.
-  bool checkMotion(double currentHipY) {
+  /// Body line angle from shoulder → hip → ankle.
+  /// 180° = perfectly straight, < 180 = pike, > 180 = sag (or vice versa
+  /// depending on side, hence the absolute fold inside AngleCalculator).
+  double bodyLineAngle({
+    required PoseLandmark shoulder,
+    required PoseLandmark hip,
+    required PoseLandmark ankle,
+  }) {
+    return AngleCalculator.fromCoordinates(
+      ax: shoulder.x, ay: shoulder.y,
+      bx: hip.x,      by: hip.y,
+      cx: ankle.x,    cy: ankle.y,
+    );
+  }
+
+  /// Picks the side (left or right) whose three landmarks have the highest
+  /// cumulative likelihood. Side-view exercises (push-up, plank, lunge) are
+  /// noisier on the back-side joints, so always trust the visible side.
+  bool useLeftSide({
+    required PoseLandmark? leftA,
+    required PoseLandmark? leftB,
+    required PoseLandmark? leftC,
+    required PoseLandmark? rightA,
+    required PoseLandmark? rightB,
+    required PoseLandmark? rightC,
+  }) {
+    double lScore = (leftA?.likelihood ?? 0) +
+        (leftB?.likelihood ?? 0) +
+        (leftC?.likelihood ?? 0);
+    double rScore = (rightA?.likelihood ?? 0) +
+        (rightB?.likelihood ?? 0) +
+        (rightC?.likelihood ?? 0);
+    return lScore >= rScore;
+  }
+
+  /// True if the user is moving meaningfully on the vertical axis.
+  bool checkMotion(double currentHipY, {double? threshold}) {
     final moving = LandmarkValidator.isUserMoving(
       currentHipY: currentHipY,
       previousHipY: previousHipY,
+      threshold: threshold,
     );
     previousHipY = currentHipY;
     return moving;
   }
 
-  /// Records the score of a completed rep for the session summary chart.
   void recordRepScore(int score) {
     repScores.add(score);
+  }
+
+  /// Convenience: convert a list of mistakes into a single-line score
+  /// (10-point penalty per mistake), clamped to 0–100.
+  int scoreFromMistakes(List<String> mistakes, {int penaltyPerMistake = 10}) {
+    return (100 - mistakes.length * penaltyPerMistake).clamp(0, 100);
   }
 
   @override
@@ -85,5 +124,18 @@ abstract class BaseAnalyser implements IExerciseAnalyser {
     previousHipY = 0.0;
     currentFormScore = 100;
     repScores.clear();
+  }
+}
+
+/// Convenience holder so exercise analysers can keep one smoother per joint
+/// without a long list of fields. The instance is created in the analyser
+/// constructor and reset alongside the rep machine.
+class JointAngleEMA {
+  final AngleSmoother primary = AngleSmoother(alpha: 0.45);
+  final AngleSmoother secondary = AngleSmoother(alpha: 0.45);
+
+  void reset() {
+    primary.reset();
+    secondary.reset();
   }
 }

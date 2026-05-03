@@ -5,8 +5,7 @@ import '../../../core/constants/exercise_thresholds.dart';
 /// Every camera frame passes through here first.
 /// Bad frames are dropped before any angle calculation runs.
 class LandmarkValidator {
-  /// Returns true only if all squat-critical landmarks
-  /// are present and above the confidence threshold.
+  /// Squat-critical landmarks must be present and confident.
   static bool isSquatFrameValid(
     Map<PoseLandmarkType, PoseLandmark> landmarks,
   ) {
@@ -28,31 +27,36 @@ class LandmarkValidator {
     return true;
   }
 
-  /// Returns true only if all push-up critical landmarks
-  /// are present and above the confidence threshold.
+  /// Push-up critical landmarks must be present and confident.
+  /// At least one full upper-body side (shoulder + elbow + wrist) is required
+  /// — the camera-facing side carries the trustworthy signal in side view.
   static bool isPushupFrameValid(
     Map<PoseLandmarkType, PoseLandmark> landmarks,
   ) {
-    const required = [
-      PoseLandmarkType.leftShoulder,
-      PoseLandmarkType.rightShoulder,
-      PoseLandmarkType.leftElbow,
-      PoseLandmarkType.rightElbow,
-      PoseLandmarkType.leftWrist,
-      PoseLandmarkType.rightWrist,
-    ];
-
-    for (final type in required) {
-      final lm = landmarks[type];
-      if (lm == null) return false;
-      if (lm.likelihood < PushupThresholds.landmarkMinConfidence) return false;
+    bool sideOk(PoseLandmarkType s, PoseLandmarkType e, PoseLandmarkType w) {
+      final ls = landmarks[s];
+      final le = landmarks[e];
+      final lw = landmarks[w];
+      if (ls == null || le == null || lw == null) return false;
+      return ls.likelihood >= PushupThresholds.landmarkMinConfidence &&
+          le.likelihood >= PushupThresholds.landmarkMinConfidence &&
+          lw.likelihood >= PushupThresholds.landmarkMinConfidence;
     }
 
-    return true;
+    final leftSide = sideOk(
+      PoseLandmarkType.leftShoulder,
+      PoseLandmarkType.leftElbow,
+      PoseLandmarkType.leftWrist,
+    );
+    final rightSide = sideOk(
+      PoseLandmarkType.rightShoulder,
+      PoseLandmarkType.rightElbow,
+      PoseLandmarkType.rightWrist,
+    );
+    return leftSide || rightSide;
   }
 
-  /// Returns true only if lunge-critical landmarks are present
-  /// and the legs appear separated enough for side-view tracking.
+  /// Lunge needs both legs visible *and* a clear split stance.
   static bool isLungeFrameValid(
     Map<PoseLandmarkType, PoseLandmark> landmarks,
   ) {
@@ -67,12 +71,10 @@ class LandmarkValidator {
       PoseLandmarkType.rightAnkle,
     ];
 
-    final points = <PoseLandmark>[];
     for (final type in required) {
       final lm = landmarks[type];
       if (lm == null) return false;
       if (lm.likelihood < LungeThresholds.landmarkMinConfidence) return false;
-      points.add(lm);
     }
 
     final leftKnee = landmarks[PoseLandmarkType.leftKnee]!;
@@ -87,7 +89,7 @@ class LandmarkValidator {
         ankleSeparation > LungeThresholds.minLegSeparation;
   }
 
-  /// Returns true only if plank-critical landmarks are present and reliable.
+  /// Plank-critical landmarks must be present and reliable.
   static bool isPlankFrameValid(
     Map<PoseLandmarkType, PoseLandmark> landmarks,
   ) {
@@ -109,12 +111,15 @@ class LandmarkValidator {
     return true;
   }
 
-  /// Full body check used on the camera setup screen
-  /// before the session starts.
+  /// Full-body presence check used before any analyser runs.
+  /// Both shoulders are now required (loosened to "either" caused
+  /// half-body false-positives when only the head was visible).
   static bool isFullBodyVisible(
     Map<PoseLandmarkType, PoseLandmark> landmarks,
   ) {
-    const coreBody = [
+    const required = [
+      PoseLandmarkType.leftShoulder,
+      PoseLandmarkType.rightShoulder,
       PoseLandmarkType.leftHip,
       PoseLandmarkType.rightHip,
       PoseLandmarkType.leftKnee,
@@ -123,39 +128,31 @@ class LandmarkValidator {
       PoseLandmarkType.rightAnkle,
     ];
 
-    for (final type in coreBody) {
+    for (final type in required) {
       final lm = landmarks[type];
       if (lm == null) return false;
       if (lm.likelihood < SquatThresholds.landmarkMinConfidence) return false;
     }
-
-    final leftShoulder = landmarks[PoseLandmarkType.leftShoulder];
-    final rightShoulder = landmarks[PoseLandmarkType.rightShoulder];
-    final hasReliableShoulder =
-        (leftShoulder != null &&
-            leftShoulder.likelihood >= SquatThresholds.landmarkMinConfidence) ||
-        (rightShoulder != null &&
-            rightShoulder.likelihood >= SquatThresholds.landmarkMinConfidence);
-
-    if (!hasReliableShoulder) return false;
-
     return true;
   }
 
-  /// Returns true if the user is actively moving.
+  /// True if the user is moving meaningfully (above noise floor).
   /// Prevents rep counting while the user stands idle between sets.
   static bool isUserMoving({
     required double currentHipY,
     required double previousHipY,
+    double? threshold,
   }) {
     return (currentHipY - previousHipY).abs() >
-        SquatThresholds.motionThreshold;
+        (threshold ?? SquatThresholds.motionThreshold);
   }
 
-  /// Shoulders must be above hips, hips above knees, knees above ankles.
+  /// Shoulders above hips, hips above knees, knees above ankles.
+  /// Tolerates a tiny epsilon so noisy frames at near-equal heights pass.
   static bool hasValidBodyOrder(
-    Map<PoseLandmarkType, PoseLandmark> landmarks,
-  ) {
+    Map<PoseLandmarkType, PoseLandmark> landmarks, {
+    double epsilon = 4.0,
+  }) {
     final ls = landmarks[PoseLandmarkType.leftShoulder];
     final rs = landmarks[PoseLandmarkType.rightShoulder];
     final lh = landmarks[PoseLandmarkType.leftHip];
@@ -175,13 +172,21 @@ class LandmarkValidator {
     final kneeY = (lk.y + rk.y) / 2;
     final ankleY = (la.y + ra.y) / 2;
 
-    return shoulderY < hipY && hipY < kneeY && kneeY < ankleY;
+    return shoulderY < hipY + epsilon &&
+        hipY < kneeY + epsilon &&
+        kneeY < ankleY + epsilon;
   }
 
-  /// Keep the body centered enough for stable tracking.
+  /// Body must occupy a meaningful slice of the frame width.
+  /// Computed in normalized coordinates so it works on any device size.
+  ///
+  /// [maxX] is the width of the input frame as ML Kit reports it after
+  /// rotation; we treat it as 1.0 when null and rely on the body-width
+  /// fraction to make the call.
   static bool isBodyCentered(
-    Map<PoseLandmarkType, PoseLandmark> landmarks,
-  ) {
+    Map<PoseLandmarkType, PoseLandmark> landmarks, {
+    double? frameWidth,
+  }) {
     const required = [
       PoseLandmarkType.leftShoulder,
       PoseLandmarkType.rightShoulder,
@@ -207,13 +212,20 @@ class LandmarkValidator {
       if (p.x > maxX) maxX = p.x;
     }
 
-    final centerX = (minX + maxX) / 2;
     final bodyWidth = (maxX - minX).abs();
+    final centerX = (minX + maxX) / 2;
 
+    if (frameWidth != null && frameWidth > 0) {
+      // Body should span at least 8% of the frame width.
+      if (bodyWidth < frameWidth * 0.08) return false;
+      // Center should sit within the middle 90% of the frame.
+      if (centerX < frameWidth * 0.05) return false;
+      if (centerX > frameWidth * 0.95) return false;
+      return true;
+    }
+
+    // Coarse pixel-space fallback for callers that don't pass frame size.
     if (bodyWidth < 60) return false;
-
-    // Since ML Kit coordinates are image-space pixels, this threshold is
-    // intentionally coarse and device-agnostic.
-    return centerX > 120 && centerX < 600;
+    return centerX > 100 && centerX < 700;
   }
 }

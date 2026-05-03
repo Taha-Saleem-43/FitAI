@@ -1,104 +1,126 @@
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import '../../../core/constants/exercise_thresholds.dart';
 import '../../../core/models/analysis_result.dart';
-import '../utils/angle_calculator.dart';
+import '../utils/angle_smoother.dart';
 import '../utils/landmark_validator.dart';
 import 'base_analyser.dart';
 
-/// Plank-specific analyser with hold milestones.
+/// Plank analyser — counts a "rep" for every full hold milestone window.
+/// The hold timer only starts after a brief warm-up of valid frames so a
+/// momentary hip flicker doesn't bump the milestone count.
 class PlankAnalyser extends BaseAnalyser {
   DateTime? _holdStartAt;
+  DateTime? _candidateStartAt;
   int _lastMilestoneCount = 0;
+  final AngleSmoother _bodyLineSmoother = AngleSmoother(alpha: 0.4);
 
   @override
   AnalysisResult analyse(List<PoseLandmark> landmarks) {
     final map = toMap(landmarks);
 
     if (!LandmarkValidator.isPlankFrameValid(map)) {
-      _holdStartAt = null;
+      _resetHold();
       return AnalysisResult.invalid(
         repCount: repCount,
-        reason: 'Keep shoulders, hips, and ankles visible in side view.',
+        reason: 'Show shoulders, hips, and ankles in side view.',
       );
     }
 
-    final leftShoulder = map[PoseLandmarkType.leftShoulder]!;
-    final rightShoulder = map[PoseLandmarkType.rightShoulder]!;
-    final leftHip = map[PoseLandmarkType.leftHip]!;
-    final rightHip = map[PoseLandmarkType.rightHip]!;
-    final leftAnkle = map[PoseLandmarkType.leftAnkle]!;
-    final rightAnkle = map[PoseLandmarkType.rightAnkle]!;
+    final lShoulder = map[PoseLandmarkType.leftShoulder]!;
+    final rShoulder = map[PoseLandmarkType.rightShoulder]!;
+    final lHip = map[PoseLandmarkType.leftHip]!;
+    final rHip = map[PoseLandmarkType.rightHip]!;
+    final lAnkle = map[PoseLandmarkType.leftAnkle]!;
+    final rAnkle = map[PoseLandmarkType.rightAnkle]!;
 
-    final useLeftSide = (leftShoulder.likelihood + leftHip.likelihood + leftAnkle.likelihood) >=
-        (rightShoulder.likelihood + rightHip.likelihood + rightAnkle.likelihood);
-    final shoulder = useLeftSide ? leftShoulder : rightShoulder;
-    final hip = useLeftSide ? leftHip : rightHip;
-    final ankle = useLeftSide ? leftAnkle : rightAnkle;
-
-    final bodyLineAngle = AngleCalculator.fromCoordinates(
-      ax: shoulder.x,
-      ay: shoulder.y,
-      bx: hip.x,
-      by: hip.y,
-      cx: ankle.x,
-      cy: ankle.y,
+    // Use the side facing the camera (higher cumulative confidence).
+    final preferLeft = useLeftSide(
+      leftA: lShoulder, leftB: lHip, leftC: lAnkle,
+      rightA: rShoulder, rightB: rHip, rightC: rAnkle,
     );
+    final shoulder = preferLeft ? lShoulder : rShoulder;
+    final hip = preferLeft ? lHip : rHip;
+    final ankle = preferLeft ? lAnkle : rAnkle;
 
-    final avgHipY = (leftHip.y + rightHip.y) / 2;
+    final rawBodyLine =
+        bodyLineAngle(shoulder: shoulder, hip: hip, ankle: ankle);
+    final smoothedBodyLine = _bodyLineSmoother.update(rawBodyLine);
+
+    final avgHipY = (lHip.y + rHip.y) / 2;
     final hipDrift = previousHipY == 0 ? 0.0 : (avgHipY - previousHipY).abs();
     previousHipY = avgHipY;
 
     final mistakes = <String>[];
-    if (bodyLineAngle < PlankThresholds.bodyLineMinAngle) {
+    if (smoothedBodyLine < PlankThresholds.bodyLineMinAngle) {
       mistakes.add('Lift your hips — avoid lower-back sag');
-    } else if (bodyLineAngle > PlankThresholds.bodyLineMaxAngle) {
-      mistakes.add('Lower your hips slightly — avoid piking');
+    } else if (smoothedBodyLine > PlankThresholds.bodyLineMaxAngle) {
+      mistakes.add('Lower your hips — avoid piking up');
     }
 
     if (hipDrift > PlankThresholds.maxHipDrift) {
-      mistakes.add('Keep your hips stable and avoid bouncing');
+      mistakes.add('Stay still — keep your hips stable');
     }
 
     final isValidHoldFrame = mistakes.isEmpty;
-    if (!isValidHoldFrame) {
-      _holdStartAt = null;
-      _lastMilestoneCount = repCount;
-    }
-
     final now = DateTime.now();
+
     var repCompleted = false;
+
     if (isValidHoldFrame) {
-      _holdStartAt ??= now;
-      final elapsed = now.difference(_holdStartAt!).inSeconds;
-      final milestones = elapsed ~/ PlankThresholds.holdMilestoneSeconds;
-      if (milestones > repCount) {
-        repCount = milestones;
+      // Two-stage entry: a candidate window must persist before the
+      // official hold timer begins. This prevents single-frame "valid"
+      // detections from incrementing the milestone counter.
+      _candidateStartAt ??= now;
+      final stableFor =
+          now.difference(_candidateStartAt!).inMilliseconds;
+
+      if (_holdStartAt == null && stableFor >= PlankThresholds.minContinuousHoldMs) {
+        _holdStartAt = now;
       }
-      if (repCount > _lastMilestoneCount) {
-        repCompleted = true;
-        _lastMilestoneCount = repCount;
+
+      if (_holdStartAt != null) {
+        final elapsed = now.difference(_holdStartAt!).inSeconds;
+        final milestones = elapsed ~/ PlankThresholds.holdMilestoneSeconds;
+        if (milestones > repCount) {
+          repCount = milestones;
+        }
+        if (repCount > _lastMilestoneCount) {
+          repCompleted = true;
+          _lastMilestoneCount = repCount;
+        }
       }
+    } else {
+      _resetHold();
     }
 
-    currentFormScore = (100 - mistakes.length * 12).clamp(0, 100);
+    currentFormScore = scoreFromMistakes(mistakes, penaltyPerMistake: 12);
 
     return AnalysisResult(
       isValid: true,
       invalidReason: null,
       repCount: repCount,
       repCompleted: repCompleted,
-      phase: 'Plank',
-      kneeAngle: bodyLineAngle,
-      backAngle: bodyLineAngle,
+      phase: _holdStartAt != null ? 'Plank' : 'Bracing',
+      kneeAngle: smoothedBodyLine,
+      backAngle: smoothedBodyLine,
       formScore: currentFormScore,
       mistakes: mistakes,
     );
+  }
+
+  void _resetHold() {
+    _holdStartAt = null;
+    _candidateStartAt = null;
+    // Don't roll milestones backward — the user keeps credit for past holds.
+    _lastMilestoneCount = repCount;
   }
 
   @override
   void reset() {
     super.reset();
     _holdStartAt = null;
+    _candidateStartAt = null;
     _lastMilestoneCount = 0;
+    _bodyLineSmoother.reset();
   }
 }

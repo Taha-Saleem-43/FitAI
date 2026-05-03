@@ -3,9 +3,12 @@ import 'dart:typed_data';
 import 'dart:ui';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 
+import '../utils/person_presence_validator.dart';
+
 /// Wraps Google ML Kit's PoseDetector.
-/// Takes raw CameraImage frames from CameraService and
-/// returns a list of PoseLandmarks for the current frame.
+/// Takes raw CameraImage frames from CameraService and returns landmarks for
+/// a *single* high-confidence person — or an empty list when the frame
+/// either has no person or only a low-quality "ghost" detection.
 ///
 /// Lifecycle:
 ///   initialize() → processFrame() → dispose()
@@ -14,8 +17,13 @@ class PoseDetectorService {
   bool _isProcessing = false;
   bool _isInitialized = false;
   bool _lastFrameDroppedForBackpressure = false;
+  double _lastPresenceScore = 0.0;
 
   bool get lastFrameDroppedForBackpressure => _lastFrameDroppedForBackpressure;
+
+  /// Quality score in [0..1] for the most recent frame's pose. The tracker
+  /// uses this to decide whether to trust the skeleton it just received.
+  double get lastPresenceScore => _lastPresenceScore;
 
   /// Must be called once before processFrame.
   /// Uses STREAM mode for real-time performance.
@@ -23,7 +31,7 @@ class PoseDetectorService {
     _detector = PoseDetector(
       options: PoseDetectorOptions(
         mode: PoseDetectionMode.stream,
-        model: PoseDetectionModel.accurate, // more robust full-body detection
+        model: PoseDetectionModel.accurate,
       ),
     );
     _isInitialized = true;
@@ -31,19 +39,21 @@ class PoseDetectorService {
 
   /// Processes one camera frame and returns detected landmarks.
   /// Returns empty list if:
-  ///   - No pose detected in the frame
-  ///   - A previous frame is still being processed (frame skip)
-  ///   - Service not initialized
+  ///   - No pose detected.
+  ///   - Pose detected but failed the presence quality gate (ghost pose).
+  ///   - A previous frame is still being processed (backpressure).
+  ///   - Service not initialized.
   Future<List<PoseLandmark>> processFrame(
     CameraImage image,
     InputImageRotation rotation,
   ) async {
     _lastFrameDroppedForBackpressure = false;
 
-    if (!_isInitialized) return [];
+    if (!_isInitialized) {
+      _lastPresenceScore = 0.0;
+      return [];
+    }
 
-    // Skip frame if previous is still being processed
-    // This prevents queue buildup at 30fps
     if (_isProcessing) {
       _lastFrameDroppedForBackpressure = true;
       return [];
@@ -52,23 +62,54 @@ class PoseDetectorService {
 
     try {
       final inputImage = _buildInputImage(image, rotation);
-      if (inputImage == null) return [];
+      if (inputImage == null) {
+        _lastPresenceScore = 0.0;
+        return [];
+      }
 
       final poses = await _detector.processImage(inputImage);
-      if (poses.isEmpty) return [];
+      if (poses.isEmpty) {
+        _lastPresenceScore = 0.0;
+        return [];
+      }
 
-      // Return landmarks from the first detected person only
-      return poses.first.landmarks.values.toList();
-    } catch (e) {
-      // Silently drop frames that fail processing
+      // Pick the most plausible pose if ML Kit somehow returned multiple —
+      // typically there is only one, but we score them all to be safe.
+      List<PoseLandmark>? bestLandmarks;
+      double bestScore = 0.0;
+
+      final orientedSize = _orientedFrameSize(
+        width: image.width,
+        height: image.height,
+        rotation: rotation,
+      );
+
+      for (final pose in poses) {
+        final landmarks = pose.landmarks.values.toList();
+        final score = PersonPresenceValidator.scorePresence(
+          landmarks: landmarks,
+          frameWidth: orientedSize.width.toInt(),
+          frameHeight: orientedSize.height.toInt(),
+        );
+        if (score > bestScore) {
+          bestScore = score;
+          bestLandmarks = landmarks;
+        }
+      }
+
+      _lastPresenceScore = bestScore;
+
+      if (bestLandmarks == null || bestScore < 0.35) return [];
+      return bestLandmarks;
+    } catch (_) {
+      _lastPresenceScore = 0.0;
       return [];
     } finally {
       _isProcessing = false;
     }
   }
 
-  /// Converts a CameraImage (YUV420 on Android) into the
-  /// InputImage format that ML Kit expects.
+  /// Builds the InputImage that ML Kit expects from a raw CameraImage.
   InputImage? _buildInputImage(
     CameraImage image,
     InputImageRotation rotation,
@@ -76,14 +117,12 @@ class PoseDetectorService {
     try {
       final format = InputImageFormatValue.fromRawValue(image.format.raw);
       if (format == null) return null;
-
       if (image.planes.isEmpty) return null;
 
       Uint8List bytes;
       if (format == InputImageFormat.nv21) {
         bytes = image.planes.first.bytes;
       } else {
-        // Fallback for devices that still return multi-plane YUV formats.
         bytes = _concatenatePlanes(image.planes);
       }
 
@@ -96,12 +135,11 @@ class PoseDetectorService {
           bytesPerRow: image.planes.first.bytesPerRow,
         ),
       );
-    } catch (e) {
+    } catch (_) {
       return null;
     }
   }
 
-  /// Combines YUV planes into a single flat byte array.
   Uint8List _concatenatePlanes(List<Plane> planes) {
     final allBytes = <int>[];
     for (final plane in planes) {
@@ -110,7 +148,22 @@ class PoseDetectorService {
     return Uint8List.fromList(allBytes);
   }
 
-  /// Must be called when the session ends or screen is disposed.
+  /// Frame size as ML Kit reports landmarks (rotation already applied).
+  Size _orientedFrameSize({
+    required int width,
+    required int height,
+    required InputImageRotation rotation,
+  }) {
+    switch (rotation) {
+      case InputImageRotation.rotation90deg:
+      case InputImageRotation.rotation270deg:
+        return Size(height.toDouble(), width.toDouble());
+      case InputImageRotation.rotation0deg:
+      case InputImageRotation.rotation180deg:
+        return Size(width.toDouble(), height.toDouble());
+    }
+  }
+
   Future<void> dispose() async {
     if (_isInitialized) {
       await _detector.close();

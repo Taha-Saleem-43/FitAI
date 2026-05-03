@@ -8,11 +8,18 @@ class PoseOverlayPainter extends CustomPainter {
   final int frameHeight;
   final InputImageRotation rotation;
 
+  /// When true, x is flipped at render time so the skeleton lines up with a
+  /// horizontally mirrored CameraPreview (the front-camera default). The
+  /// underlying pose data stays in raw image coordinates, so analyser logic
+  /// doesn't have to know about display mirroring.
+  final bool mirrorX;
+
   PoseOverlayPainter({
     required this.landmarks,
     required this.frameWidth,
     required this.frameHeight,
     required this.rotation,
+    this.mirrorX = false,
   });
 
   static const double _minLikelihood = 0.5;
@@ -78,8 +85,12 @@ class PoseOverlayPainter extends CustomPainter {
       rotation: rotation,
     );
 
+    final adjusted = mirrorX
+        ? Offset(1 - normalized.dx, normalized.dy)
+        : normalized;
+
     return PreviewCoordinateMapper.mapNormalizedPoint(
-      normalizedPoint: normalized,
+      normalizedPoint: adjusted,
       canvasSize: size,
       frameWidth: frameWidth,
       frameHeight: frameHeight,
@@ -92,6 +103,7 @@ class PoseOverlayPainter extends CustomPainter {
     return oldDelegate.landmarks != landmarks ||
         oldDelegate.frameWidth != frameWidth ||
         oldDelegate.frameHeight != frameHeight ||
-        oldDelegate.rotation != rotation;
+        oldDelegate.rotation != rotation ||
+        oldDelegate.mirrorX != mirrorX;
   }
 }

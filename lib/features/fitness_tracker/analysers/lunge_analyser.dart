@@ -1,13 +1,25 @@
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import '../../../core/constants/exercise_thresholds.dart';
 import '../../../core/models/analysis_result.dart';
+import '../utils/angle_smoother.dart';
 import '../utils/landmark_validator.dart';
 import '../utils/rep_state_machine.dart';
 import 'base_analyser.dart';
 
-/// Lunge-specific analyser using the lead knee angle.
+/// Lunge analyser using the lead-leg knee angle.
+/// Lead leg = whichever ankle is positioned more forward in the frame.
 class LungeAnalyser extends BaseAnalyser {
-  final RepStateMachine _stateMachine = RepStateMachine();
+  final RepStateMachine _stateMachine = RepStateMachine(
+    downAngle: LungeThresholds.kneeDownAngle,
+    upAngle: LungeThresholds.kneeUpAngle,
+    hysteresis: LungeThresholds.hysteresis,
+    minBottomDwellMs: LungeThresholds.minBottomDwellMs,
+    minExcursion: LungeThresholds.minRepExcursion,
+  );
+
+  final AngleSmoother _leadKneeSmoother = AngleSmoother(alpha: 0.5);
+  final AngleSmoother _trailKneeSmoother = AngleSmoother(alpha: 0.4);
+  final AngleSmoother _torsoSmoother = AngleSmoother(alpha: 0.4);
 
   @override
   AnalysisResult analyse(List<PoseLandmark> landmarks) {
@@ -16,21 +28,28 @@ class LungeAnalyser extends BaseAnalyser {
     if (!LandmarkValidator.isFullBodyVisible(map)) {
       return AnalysisResult.invalid(
         repCount: _stateMachine.repCount,
-        reason: 'Person not fully visible. Step back and show full body.',
+        reason: 'Step back so your full body is in frame.',
       );
     }
 
-    if (!LandmarkValidator.isBodyCentered(map)) {
+    if (!LandmarkValidator.hasValidBodyOrder(map)) {
       return AnalysisResult.invalid(
         repCount: _stateMachine.repCount,
-        reason: 'Keep your body centered inside the guide box.',
+        reason: 'Stand upright — keep shoulders above hips.',
       );
     }
 
     if (!LandmarkValidator.isLungeFrameValid(map)) {
       return AnalysisResult.invalid(
         repCount: _stateMachine.repCount,
-        reason: 'Turn sideways and separate your legs into a lunge stance.',
+        reason: 'Turn sideways and split your stance into a lunge.',
+      );
+    }
+
+    if (!LandmarkValidator.isBodyCentered(map)) {
+      return AnalysisResult.invalid(
+        repCount: _stateMachine.repCount,
+        reason: 'Center yourself inside the guide box.',
       );
     }
 
@@ -46,42 +65,48 @@ class LungeAnalyser extends BaseAnalyser {
     final leftKneeAngle = kneeAngle(hip: lHip, knee: lKnee, ankle: lAnkle);
     final rightKneeAngle = kneeAngle(hip: rHip, knee: rKnee, ankle: rAnkle);
 
-    final leftLead = _isLeadLeg(lKnee, rKnee, lAnkle, rAnkle);
+    // Lead leg = whichever ankle is forward in image-x. We prefer ankle
+    // because feet are more reliably forward-positioned than knees during
+    // a lunge.
+    final leftLead = lAnkle.x < rAnkle.x;
     final leadHip = leftLead ? lHip : rHip;
     final leadKnee = leftLead ? lKnee : rKnee;
     final leadAnkle = leftLead ? lAnkle : rAnkle;
     final leadShoulder = leftLead ? lShoulder : rShoulder;
-    final leadKneeAngle = leftLead ? leftKneeAngle : rightKneeAngle;
-    final trailKneeAngle = leftLead ? rightKneeAngle : leftKneeAngle;
 
-    final torsoAngle = backAngle(
+    final rawLead = leftLead ? leftKneeAngle : rightKneeAngle;
+    final rawTrail = leftLead ? rightKneeAngle : leftKneeAngle;
+    final smoothedLead = _leadKneeSmoother.update(rawLead);
+    final smoothedTrail = _trailKneeSmoother.update(rawTrail);
+
+    final torsoRaw = backAngle(
       shoulder: leadShoulder,
       hip: leadHip,
       knee: leadKnee,
     );
+    final smoothedTorso = _torsoSmoother.update(torsoRaw);
 
     final avgHipY = (lHip.y + rHip.y) / 2;
     final isMoving = LandmarkValidator.isUserMoving(
       currentHipY: avgHipY,
       previousHipY: previousHipY,
+      threshold: LungeThresholds.motionThreshold,
     );
     previousHipY = avgHipY;
 
     final mistakes = _evaluateForm(
-      leadKneeAngle: leadKneeAngle,
-      trailKneeAngle: trailKneeAngle,
-      torsoAngle: torsoAngle,
+      leadKneeAngle: smoothedLead,
+      trailKneeAngle: smoothedTrail,
+      torsoAngle: smoothedTorso,
       leadKnee: leadKnee,
       leadAnkle: leadAnkle,
     );
-    currentFormScore = (100 - mistakes.length * 10).clamp(0, 100);
+    currentFormScore = scoreFromMistakes(mistakes);
 
     var repCompleted = false;
     if (isMoving) {
-      repCompleted = _stateMachine.update(leadKneeAngle);
-      if (repCompleted) {
-        recordRepScore(currentFormScore);
-      }
+      repCompleted = _stateMachine.update(smoothedLead);
+      if (repCompleted) recordRepScore(currentFormScore);
     }
 
     return AnalysisResult(
@@ -90,22 +115,11 @@ class LungeAnalyser extends BaseAnalyser {
       repCount: _stateMachine.repCount,
       repCompleted: repCompleted,
       phase: _stateMachine.phaseLabel,
-      kneeAngle: leadKneeAngle,
-      backAngle: torsoAngle,
+      kneeAngle: smoothedLead,
+      backAngle: smoothedTorso,
       formScore: currentFormScore,
       mistakes: mistakes,
     );
-  }
-
-  bool _isLeadLeg(
-    PoseLandmark leftKnee,
-    PoseLandmark rightKnee,
-    PoseLandmark leftAnkle,
-    PoseLandmark rightAnkle,
-  ) {
-    final leftForward = (leftKnee.x + leftAnkle.x) / 2;
-    final rightForward = (rightKnee.x + rightAnkle.x) / 2;
-    return leftForward < rightForward;
   }
 
   List<String> _evaluateForm({
@@ -119,19 +133,20 @@ class LungeAnalyser extends BaseAnalyser {
 
     if (leadKneeAngle > LungeThresholds.depthWarnLow &&
         leadKneeAngle < LungeThresholds.depthWarnHigh) {
-      mistakes.add('Go lower until your lead knee bends more');
+      mistakes.add('Sink lower — bend your front knee more');
     }
 
-    if ((leadKnee.x - leadAnkle.x).abs() > LungeThresholds.kneeToeTolerance) {
-      mistakes.add('Keep your front knee stacked over your ankle');
+    if ((leadKnee.x - leadAnkle.x).abs() >
+        LungeThresholds.kneeToeTolerance) {
+      mistakes.add('Stack your front knee over your ankle');
     }
 
-    if (trailKneeAngle > 165) {
-      mistakes.add('Bend your back leg more at the bottom');
+    if (trailKneeAngle > 168) {
+      mistakes.add('Bend your back leg toward the floor');
     }
 
     if (torsoAngle < LungeThresholds.backStraightMinAngle) {
-      mistakes.add('Keep your torso upright');
+      mistakes.add('Keep your torso upright — chest tall');
     }
 
     return mistakes;
@@ -144,5 +159,8 @@ class LungeAnalyser extends BaseAnalyser {
   void reset() {
     super.reset();
     _stateMachine.reset();
+    _leadKneeSmoother.reset();
+    _trailKneeSmoother.reset();
+    _torsoSmoother.reset();
   }
 }

@@ -1,15 +1,40 @@
 import '../../../core/constants/exercise_thresholds.dart';
 
-/// Tracks the squat repetition cycle using a 4-state machine.
+/// Tracks the squat / lunge repetition cycle with a 4-state machine.
 ///
 ///   standing → descending → bottom → ascending → standing = 1 rep
 ///
-/// Hysteresis buffer prevents false triggers from wobbling
-/// near the threshold angles.
+/// Uses three layers of guard rails so accidental bounces, micro-jitter and
+/// half-reps cannot increment the counter:
+///   1. Hysteresis dead-zone around both threshold angles.
+///   2. Minimum dwell time at the bottom phase (e.g. 150 ms).
+///   3. Minimum total angle excursion within the rep
+///      (so a "barely bend the knees" cheat-rep does not count).
 class RepStateMachine {
+  RepStateMachine({
+    double? downAngle,
+    double? upAngle,
+    double? hysteresis,
+    int? minBottomDwellMs,
+    double? minExcursion,
+  })  : _down = downAngle ?? SquatThresholds.kneeDownAngle,
+        _up = upAngle ?? SquatThresholds.kneeUpAngle,
+        _h = hysteresis ?? SquatThresholds.hysteresis,
+        _minDwellMs = minBottomDwellMs ?? SquatThresholds.minBottomDwellMs,
+        _minExcursion = minExcursion ?? SquatThresholds.minRepExcursion;
+
+  final double _down;
+  final double _up;
+  final double _h;
+  final int _minDwellMs;
+  final double _minExcursion;
+
   _SquatPhase _phase = _SquatPhase.standing;
   int _repCount = 0;
   bool _validBottomReached = false;
+  DateTime? _bottomEnteredAt;
+  double _peakStandingAngle = 0;
+  double _lowestBottomAngle = 180;
 
   int get repCount => _repCount;
 
@@ -22,53 +47,69 @@ class RepStateMachine {
     }
   }
 
-  /// Feed the current knee angle every frame.
+  /// Feed the (smoothed) joint angle every frame.
   /// Returns true on the exact frame a valid rep is completed.
-  bool update(double kneeAngle) {
-    const down = SquatThresholds.kneeDownAngle;
-    const up   = SquatThresholds.kneeUpAngle;
-    const h    = SquatThresholds.hysteresis;
-
+  bool update(double angle) {
     switch (_phase) {
       case _SquatPhase.standing:
-        if (kneeAngle < (down + h)) {
+        if (angle > _peakStandingAngle) _peakStandingAngle = angle;
+        if (angle < (_down + _h)) {
           _phase = _SquatPhase.descending;
           _validBottomReached = false;
+          _bottomEnteredAt = null;
+          _lowestBottomAngle = angle;
         }
 
       case _SquatPhase.descending:
-        if (kneeAngle < down) {
+        if (angle < _lowestBottomAngle) _lowestBottomAngle = angle;
+        if (angle < _down) {
           _validBottomReached = true;
           _phase = _SquatPhase.bottom;
-        } else if (kneeAngle > (up - h)) {
-          // Went back up without reaching bottom — no rep
-          _phase = _SquatPhase.standing;
+          _bottomEnteredAt = DateTime.now();
+        } else if (angle > (_up - _h)) {
+          // Returned to standing without reaching depth — cancel rep.
+          _resetRep(angle);
         }
 
       case _SquatPhase.bottom:
-        if (kneeAngle > (down + h)) {
+        if (angle < _lowestBottomAngle) _lowestBottomAngle = angle;
+        if (angle > (_down + _h)) {
           _phase = _SquatPhase.ascending;
         }
 
       case _SquatPhase.ascending:
-        if (kneeAngle > (up - h)) {
-          if (_validBottomReached) {
+        if (angle > (_up - _h)) {
+          final dwellOk = _bottomEnteredAt != null &&
+              DateTime.now().difference(_bottomEnteredAt!).inMilliseconds >=
+                  _minDwellMs;
+          final excursionOk =
+              (_peakStandingAngle - _lowestBottomAngle).abs() >= _minExcursion;
+          if (_validBottomReached && dwellOk && excursionOk) {
             _repCount++;
-            _phase = _SquatPhase.standing;
-            return true; // ← rep counted this frame
+            _resetRep(angle);
+            return true;
           }
-          _phase = _SquatPhase.standing;
+          _resetRep(angle);
         }
     }
-
     return false;
   }
 
-  /// Reset for a new session.
+  void _resetRep(double currentAngle) {
+    _phase = _SquatPhase.standing;
+    _validBottomReached = false;
+    _bottomEnteredAt = null;
+    _peakStandingAngle = currentAngle;
+    _lowestBottomAngle = currentAngle;
+  }
+
   void reset() {
     _phase = _SquatPhase.standing;
     _repCount = 0;
     _validBottomReached = false;
+    _bottomEnteredAt = null;
+    _peakStandingAngle = 0;
+    _lowestBottomAngle = 180;
   }
 }
 

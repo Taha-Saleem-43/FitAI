@@ -34,6 +34,9 @@ class TrackerState {
   final int? frameWidth;
   final int? frameHeight;
   final InputImageRotation? frameRotation;
+  final CameraLensDirection lensDirection;
+  final bool supportsLensSwitch;
+  final bool isSwitchingCamera;
 
   const TrackerState({
     this.isReady = false,
@@ -49,6 +52,9 @@ class TrackerState {
     this.frameWidth,
     this.frameHeight,
     this.frameRotation,
+    this.lensDirection = CameraLensDirection.back,
+    this.supportsLensSwitch = false,
+    this.isSwitchingCamera = false,
   });
 
   TrackerState copyWith({
@@ -65,6 +71,9 @@ class TrackerState {
     Object? frameWidth = _unset,
     Object? frameHeight = _unset,
     Object? frameRotation = _unset,
+    CameraLensDirection? lensDirection,
+    bool? supportsLensSwitch,
+    bool? isSwitchingCamera,
   }) {
     return TrackerState(
       isReady:   isReady   ?? this.isReady,
@@ -89,6 +98,9 @@ class TrackerState {
       frameRotation: identical(frameRotation, _unset)
           ? this.frameRotation
           : frameRotation as InputImageRotation?,
+      lensDirection: lensDirection ?? this.lensDirection,
+      supportsLensSwitch: supportsLensSwitch ?? this.supportsLensSwitch,
+      isSwitchingCamera: isSwitchingCamera ?? this.isSwitchingCamera,
     );
   }
 }
@@ -100,8 +112,29 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
   final CameraService _camera = CameraService();
   final PoseDetectorService _poseDetector = PoseDetectorService();
   IExerciseAnalyser _analyser = SquatAnalyser();
-  static const int _maxMissesBeforeLost = 8;
+
+  /// How many low-quality frames in a row before we report "person lost".
+  /// Slightly higher than before so brief occlusions (e.g. hand crossing
+  /// the torso) don't yank the UI in and out of "Detected".
+  static const int _maxMissesBeforeLost = 10;
+
+  /// How many consecutive good frames are required before flipping to
+  /// "person detected". Stops a single ghost frame from triggering UI flips.
+  static const int _minHitsBeforeDetected = 3;
+
+  /// EMA smoothing for the running presence-quality signal.
+  static const double _presenceSmoothing = 0.4;
+
+  /// Score required to *gain* detection. Slightly higher than the per-frame
+  /// gate so the tracker only commits when several strong frames agree.
+  static const double _detectionScoreThreshold = 0.45;
+
+  /// Score below this counts as a miss even if the frame had landmarks.
+  static const double _missScoreThreshold = 0.25;
+
   int _consecutiveMisses = 0;
+  int _consecutiveHits = 0;
+  double _smoothedPresenceScore = 0.0;
   NormalizedBoundingBox? _lastStableBoundingBox;
 
   TrackerNotifier() : super(const TrackerState());
@@ -115,7 +148,12 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       await _camera.initialize();
       _poseDetector.initialize();
 
-      state = state.copyWith(isLoading: false, isReady: true);
+      state = state.copyWith(
+        isLoading: false,
+        isReady: true,
+        lensDirection: _camera.lensDirection,
+        supportsLensSwitch: _camera.supportsLensSwitch,
+      );
 
       // Start streaming frames through the pipeline
       await _camera.startStream(_processFrame);
@@ -127,20 +165,96 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     }
   }
 
+  /// Flips between the front and back camera.
+  /// Tears down the active controller, re-initializes on the other lens,
+  /// and resumes the pose-detection stream — all detection state is
+  /// reset so a stale ghost score doesn't bleed across cameras.
+  Future<void> switchCamera() async {
+    if (state.isSwitchingCamera) return;
+    if (!_camera.supportsLensSwitch) return;
+
+    final target = _camera.lensDirection == CameraLensDirection.back
+        ? CameraLensDirection.front
+        : CameraLensDirection.back;
+
+    state = state.copyWith(
+      isSwitchingCamera: true,
+      personDetected: false,
+      landmarkCount: 0,
+      poseLandmarks: const [],
+      skeletonBoundingBox: null,
+      frameWidth: null,
+      frameHeight: null,
+      frameRotation: null,
+      result: AnalysisResult.invalid(
+        repCount: _analyser.repCount,
+        reason: 'Switching camera...',
+      ),
+    );
+
+    _consecutiveMisses = 0;
+    _consecutiveHits = 0;
+    _smoothedPresenceScore = 0.0;
+    _lastStableBoundingBox = null;
+
+    try {
+      await _camera.switchLens(target, onFrame: _processFrame);
+      state = state.copyWith(
+        lensDirection: _camera.lensDirection,
+        isSwitchingCamera: false,
+      );
+    } catch (e) {
+      state = state.copyWith(
+        isSwitchingCamera: false,
+        error: 'Failed to switch camera: ${e.toString()}',
+      );
+    }
+  }
+
   /// Called for every camera frame.
   /// Runs the full pipeline: frame → landmarks → analysis → state update.
+  ///
+  /// Detection uses a two-sided hysteresis: several consecutive high-quality
+  /// frames are needed to flip into "detected", and several poor frames in
+  /// a row to flip back out. Single-frame jitter cannot toggle the UI.
   Future<void> _processFrame(CameraImage image) async {
     final rotation = _camera.getRotation();
     final landmarks = await _poseDetector.processFrame(image, rotation);
+    final rawScore = _poseDetector.lastPresenceScore;
 
-    if (landmarks.isEmpty) {
-      if (_poseDetector.lastFrameDroppedForBackpressure) {
-        return;
-      }
+    // Drop ML Kit's backpressure-driven empties without affecting hysteresis.
+    if (landmarks.isEmpty &&
+        _poseDetector.lastFrameDroppedForBackpressure) {
+      return;
+    }
 
+    // EMA over the per-frame quality score gives us a stable "are we
+    // currently looking at a real person" signal that is robust to
+    // single-frame dropouts and brief flickers.
+    _smoothedPresenceScore =
+        _presenceSmoothing * rawScore +
+            (1 - _presenceSmoothing) * _smoothedPresenceScore;
+
+    final isGoodFrame = landmarks.isNotEmpty &&
+        rawScore >= _missScoreThreshold &&
+        _smoothedPresenceScore >= _detectionScoreThreshold;
+
+    if (isGoodFrame) {
+      _consecutiveMisses = 0;
+      if (_consecutiveHits < 1000) _consecutiveHits++;
+    } else {
+      _consecutiveHits = 0;
       _consecutiveMisses++;
+    }
 
-      if (state.personDetected && _consecutiveMisses <= _maxMissesBeforeLost) {
+    final shouldReportDetected =
+        _consecutiveHits >= _minHitsBeforeDetected ||
+            (state.personDetected && _consecutiveMisses < _maxMissesBeforeLost);
+
+    if (!shouldReportDetected || landmarks.isEmpty) {
+      // Do not flip to "lost" until we have actually seen enough bad frames.
+      if (state.personDetected &&
+          _consecutiveMisses < _maxMissesBeforeLost) {
         if (mounted) {
           state = state.copyWith(lastFrameAt: DateTime.now());
         }
@@ -159,13 +273,15 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
           frameRotation: null,
           result: AnalysisResult.invalid(
             repCount: _analyser.repCount,
-            reason: 'No person detected. Step into the guide box.',
+            reason: _smoothedPresenceScore > 0.05
+                ? 'Step closer and show your full body inside the frame.'
+                : 'No person detected. Step into the guide box.',
           ),
         );
       }
       return;
     }
-    _consecutiveMisses = 0;
+
     final rawBox = _useSkeletonBoundingBox
         ? SkeletonBoundingBoxCalculator.fromLandmarks(
             landmarks: landmarks,
@@ -178,7 +294,6 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
 
     final result = _analyser.analyse(landmarks);
 
-    // Only update state if mounted (screen still open)
     if (mounted) {
       state = state.copyWith(
         personDetected: true,
@@ -224,6 +339,8 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
 
     _analyser = _createAnalyser(type);
     _consecutiveMisses = 0;
+    _consecutiveHits = 0;
+    _smoothedPresenceScore = 0.0;
 
     state = state.copyWith(
       exerciseType: type,
@@ -245,6 +362,8 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
   void resetSession() {
     _analyser.reset();
     _consecutiveMisses = 0;
+    _consecutiveHits = 0;
+    _smoothedPresenceScore = 0.0;
     state = state.copyWith(
       result: null,
       personDetected: false,

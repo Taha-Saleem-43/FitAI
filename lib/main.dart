@@ -168,10 +168,34 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
     final title = exerciseType.title;
     final primaryAngleLabel = exerciseType.primaryAngleLabel;
 
+    final isFrontCamera = state.lensDirection == CameraLensDirection.front;
+
     return Scaffold(
       appBar: AppBar(
         title: Text(title),
         actions: [
+          if (state.supportsLensSwitch)
+            IconButton(
+              icon: state.isSwitchingCamera
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : Icon(
+                      isFrontCamera
+                          ? Icons.camera_rear
+                          : Icons.camera_front,
+                    ),
+              onPressed: state.isSwitchingCamera
+                  ? null
+                  : notifier.switchCamera,
+              tooltip: isFrontCamera
+                  ? 'Switch to back camera'
+                  : 'Switch to front camera',
+            ),
           IconButton(
             icon: const Icon(Icons.account_circle),
             onPressed: () => context.push('/profile'),
@@ -401,7 +425,7 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
     required String instruction,
     required bool personDetected,
   }) {
-    if (state.isLoading) {
+    if (state.isLoading || state.isSwitchingCamera) {
       return const Center(child: CircularProgressIndicator());
     }
 
@@ -414,6 +438,8 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
 
     final borderColor = personDetected ? Colors.green : Colors.red;
     final badgeText = personDetected ? 'Detected' : 'Not detected';
+    final mirrorOverlay =
+        state.lensDirection == CameraLensDirection.front;
 
     return Stack(
       fit: StackFit.expand,
@@ -431,6 +457,7 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
                   frameWidth: state.frameWidth!,
                   frameHeight: state.frameHeight!,
                   rotation: state.frameRotation!,
+                  mirrorX: mirrorOverlay,
                 ),
               ),
             ),
@@ -469,9 +496,19 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
                 final boxHeight = dynamicBox == null
                     ? fallbackHeight
                     : previewRect.height * dynamicBox.height;
+                // Mirror the bounding box on the front camera so it lines up
+                // with the mirrored CameraPreview (same flip we apply to the
+                // skeleton overlay).
+                final mirroredBoxLeft = dynamicBox == null
+                    ? null
+                    : (1 - dynamicBox.right);
                 final boxLeft = dynamicBox == null
                     ? previewRect.left + ((previewRect.width - boxWidth) / 2)
-                    : previewRect.left + (previewRect.width * dynamicBox.left);
+                    : previewRect.left +
+                        (previewRect.width *
+                            (mirrorOverlay
+                                ? mirroredBoxLeft!
+                                : dynamicBox.left));
                 final boxTop = dynamicBox == null
                     ? previewRect.top + ((previewRect.height - boxHeight) / 2)
                     : previewRect.top + (previewRect.height * dynamicBox.top);

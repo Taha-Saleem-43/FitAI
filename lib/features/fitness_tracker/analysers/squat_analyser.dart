@@ -1,19 +1,25 @@
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import '../../../core/constants/exercise_thresholds.dart';
 import '../../../core/models/analysis_result.dart';
+import '../utils/angle_smoother.dart';
 import '../utils/landmark_validator.dart';
 import '../utils/rep_state_machine.dart';
 import 'base_analyser.dart';
 
 /// Squat-specific analyser.
-/// Extends BaseAnalyser and implements the full squat pipeline:
-///
-///   landmarks → validate → extract angles →
-///   detect motion → update rep machine → score form → return result
-///
-/// Called every camera frame by PoseDetectorService.
+/// Pipeline: landmarks → validate → angles → smooth → motion → rep machine
+///                                                  → form score → result.
 class SquatAnalyser extends BaseAnalyser {
-  final RepStateMachine _stateMachine = RepStateMachine();
+  final RepStateMachine _stateMachine = RepStateMachine(
+    downAngle: SquatThresholds.kneeDownAngle,
+    upAngle: SquatThresholds.kneeUpAngle,
+    hysteresis: SquatThresholds.hysteresis,
+    minBottomDwellMs: SquatThresholds.minBottomDwellMs,
+    minExcursion: SquatThresholds.minRepExcursion,
+  );
+
+  final AngleSmoother _kneeSmoother = AngleSmoother(alpha: 0.5);
+  final AngleSmoother _backSmoother = AngleSmoother(alpha: 0.4);
 
   @override
   AnalysisResult analyse(List<PoseLandmark> landmarks) {
@@ -23,33 +29,32 @@ class SquatAnalyser extends BaseAnalyser {
     if (!LandmarkValidator.isFullBodyVisible(map)) {
       return AnalysisResult.invalid(
         repCount: _stateMachine.repCount,
-        reason: 'Person not fully visible. Step back and show full body.',
-      );
-    }
-
-    if (!LandmarkValidator.isBodyCentered(map)) {
-      return AnalysisResult.invalid(
-        repCount: _stateMachine.repCount,
-        reason: 'Keep your body centered inside the guide box.',
+        reason: 'Step back so your full body is in frame.',
       );
     }
 
     if (!LandmarkValidator.hasValidBodyOrder(map)) {
       return AnalysisResult.invalid(
         repCount: _stateMachine.repCount,
-        reason: 'Keep shoulders above hips, hips above knees, and knees above ankles.',
+        reason: 'Stand upright facing the camera and try again.',
       );
     }
 
-    // ── Step 2: Squat landmark validation ─────────────────────────
     if (!LandmarkValidator.isSquatFrameValid(map)) {
       return AnalysisResult.invalid(
         repCount: _stateMachine.repCount,
-        reason: 'Keep your full body in frame and face sideways',
+        reason: 'Keep your hips, knees, and ankles all in the frame.',
       );
     }
 
-    // ── Step 3: Extract joints ─────────────────────────────────────
+    if (!LandmarkValidator.isBodyCentered(map)) {
+      return AnalysisResult.invalid(
+        repCount: _stateMachine.repCount,
+        reason: 'Center your body inside the guide box.',
+      );
+    }
+
+    // ── Step 2: Joints ─────────────────────────────────────────────
     final lHip    = map[PoseLandmarkType.leftHip]!;
     final rHip    = map[PoseLandmarkType.rightHip]!;
     final lKnee   = map[PoseLandmarkType.leftKnee]!;
@@ -57,39 +62,50 @@ class SquatAnalyser extends BaseAnalyser {
     final lAnkle  = map[PoseLandmarkType.leftAnkle]!;
     final rAnkle  = map[PoseLandmarkType.rightAnkle]!;
     final lShoulder = map[PoseLandmarkType.leftShoulder];
+    final rShoulder = map[PoseLandmarkType.rightShoulder];
 
-    // ── Step 4: Calculate angles ───────────────────────────────────
+    // ── Step 3: Angles ─────────────────────────────────────────────
     final leftKneeAngle  = kneeAngle(hip: lHip, knee: lKnee, ankle: lAnkle);
     final rightKneeAngle = kneeAngle(hip: rHip, knee: rKnee, ankle: rAnkle);
-    final avgKneeAngle   = (leftKneeAngle + rightKneeAngle) / 2;
+    final rawKneeAngle   = (leftKneeAngle + rightKneeAngle) / 2;
+    final smoothedKnee   = _kneeSmoother.update(rawKneeAngle);
 
-    double? spine;
-    if (lShoulder != null) {
-      spine = backAngle(shoulder: lShoulder, hip: lHip, knee: lKnee);
+    double? rawSpine;
+    if (lShoulder != null && rShoulder != null) {
+      final left = backAngle(shoulder: lShoulder, hip: lHip, knee: lKnee);
+      final right = backAngle(shoulder: rShoulder, hip: rHip, knee: rKnee);
+      rawSpine = (left + right) / 2;
+    } else if (lShoulder != null) {
+      rawSpine = backAngle(shoulder: lShoulder, hip: lHip, knee: lKnee);
+    } else if (rShoulder != null) {
+      rawSpine = backAngle(shoulder: rShoulder, hip: rHip, knee: rKnee);
     }
+    final smoothedSpine =
+        rawSpine != null ? _backSmoother.update(rawSpine) : null;
 
-    // ── Step 5: Check motion ───────────────────────────────────────
-    final avgHipY  = (lHip.y + rHip.y) / 2;
-    final isMoving = checkMotion(avgHipY);
+    // ── Step 4: Motion gating ─────────────────────────────────────
+    final avgHipY = (lHip.y + rHip.y) / 2;
+    final isMoving = checkMotion(
+      avgHipY,
+      threshold: SquatThresholds.motionThreshold,
+    );
 
-    // ── Step 6: Evaluate form ──────────────────────────────────────
+    // ── Step 5: Form evaluation ───────────────────────────────────
     final mistakes = _evaluateForm(
-      kneeAngle: avgKneeAngle,
-      backAngle: spine,
+      kneeAngle: smoothedKnee,
+      backAngle: smoothedSpine,
       lKnee: lKnee,
       lAnkle: lAnkle,
       rKnee: rKnee,
       rAnkle: rAnkle,
     );
-    currentFormScore = (100 - mistakes.length * 10).clamp(0, 100);
+    currentFormScore = scoreFromMistakes(mistakes);
 
-    // ── Step 7: Update rep state machine ──────────────────────────
+    // ── Step 6: Rep state machine ─────────────────────────────────
     bool repCompleted = false;
     if (isMoving) {
-      repCompleted = _stateMachine.update(avgKneeAngle);
-      if (repCompleted) {
-        recordRepScore(currentFormScore);
-      }
+      repCompleted = _stateMachine.update(smoothedKnee);
+      if (repCompleted) recordRepScore(currentFormScore);
     }
 
     return AnalysisResult(
@@ -98,8 +114,8 @@ class SquatAnalyser extends BaseAnalyser {
       repCount:      _stateMachine.repCount,
       repCompleted:  repCompleted,
       phase:         _stateMachine.phaseLabel,
-      kneeAngle:     avgKneeAngle,
-      backAngle:     spine,
+      kneeAngle:     smoothedKnee,
+      backAngle:     smoothedSpine,
       formScore:     currentFormScore,
       mistakes:      mistakes,
     );
@@ -112,9 +128,13 @@ class SquatAnalyser extends BaseAnalyser {
   void reset() {
     super.reset();
     _stateMachine.reset();
+    _kneeSmoother.reset();
+    _backSmoother.reset();
   }
 
   // ── Form evaluation rules ────────────────────────────────────────
+  // Ordered by priority: depth → back → knees. The feedback engine
+  // surfaces the first mistake, so this order matters.
   List<String> _evaluateForm({
     required double kneeAngle,
     required double? backAngle,
@@ -126,26 +146,25 @@ class SquatAnalyser extends BaseAnalyser {
     final mistakes = <String>[];
     const t = SquatThresholds.kneeToeTolerance;
 
-    // Knee cave — left
-    if (lKnee.x > lAnkle.x + t) {
-      mistakes.add('Left knee caving inward');
-    }
-
-    // Knee cave — right
-    if (rKnee.x < rAnkle.x - t) {
-      mistakes.add('Right knee caving inward');
-    }
-
-    // Forward lean
-    if (backAngle != null &&
-        backAngle < SquatThresholds.backStraightMinAngle) {
-      mistakes.add('Keep your back straight');
-    }
-
-    // Insufficient depth — warn only when descending near but not reaching bottom
+    // Depth — only warn during the descent corridor, not while standing up.
     if (kneeAngle > SquatThresholds.depthWarnLow &&
         kneeAngle < SquatThresholds.depthWarnHigh) {
-      mistakes.add('Go lower — reach parallel');
+      mistakes.add('Go lower — aim for parallel');
+    }
+
+    // Forward lean — ignored if shoulders weren't visible.
+    if (backAngle != null &&
+        backAngle < SquatThresholds.backStraightMinAngle) {
+      mistakes.add('Keep your chest up and back straight');
+    }
+
+    // Knee cave — checked symmetrically. ML Kit returns mirrored x for some
+    // device orientations, so we use both directions of caving as warnings.
+    if (lKnee.x > lAnkle.x + t) {
+      mistakes.add('Push your left knee out — avoid caving inward');
+    }
+    if (rKnee.x < rAnkle.x - t) {
+      mistakes.add('Push your right knee out — avoid caving inward');
     }
 
     return mistakes;
