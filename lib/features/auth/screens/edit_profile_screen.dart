@@ -197,7 +197,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
             // Gender
             DropdownButtonFormField<String>(
-              value: _gender,
+              initialValue: _gender,
               decoration: InputDecoration(
                 labelText: 'Gender',
                 prefixIcon: const Icon(Icons.wc_outlined),
@@ -297,7 +297,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
             // Goal
             DropdownButtonFormField<String>(
-              value: _goal,
+              initialValue: _goal,
               decoration: InputDecoration(
                 labelText: 'Fitness Goal',
                 prefixIcon: const Icon(Icons.flag_outlined),

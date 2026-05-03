@@ -32,7 +32,9 @@ Future<void> main() async {
 
   final proteins = getFoodsByType(FoodType.protein, sourceFoods: foods);
   print('Protein foods: ${proteins.length}');
-  for (var f in proteins) print('- ${f.name}');
+  for (var f in proteins) {
+    print('- ${f.name}');
+  }
 
   final sa = getFoodsByRegion('south_asian', sourceFoods: foods);
   print('South Asian / global foods: ${sa.length}');

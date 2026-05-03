@@ -33,7 +33,6 @@ class FitAiApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(authProvider);
     final authState = ref.watch(authStateProvider);
     final authUser = authState.asData?.value;
     final isAuthLoading = authState.isLoading;

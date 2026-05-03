@@ -100,7 +100,7 @@ class MealPlanScreen extends ConsumerWidget {
         content: Text(
           updatedCalories == null
               ? 'Replaced ${currentFood.item.name} with ${selected.name}'
-              : 'Replaced ${currentFood.item.name} with ${selected.name} • ${updatedCalories} kcal',
+              : 'Replaced ${currentFood.item.name} with ${selected.name} • $updatedCalories kcal',
         ),
       ),
     );

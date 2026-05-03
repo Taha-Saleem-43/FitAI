@@ -344,7 +344,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
             ),
             const SizedBox(height: 20),
             DropdownButtonFormField<String>(
-              value: _gender,
+              initialValue: _gender,
               decoration: InputDecoration(
                 labelText: 'Gender',
                 prefixIcon: const Icon(Icons.wc_outlined),
@@ -426,7 +426,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         );
       case 2:
         return DropdownButtonFormField<String>(
-          value: _goal,
+          initialValue: _goal,
           decoration: InputDecoration(
             labelText: 'Fitness Goal',
             hintText: 'Select your fitness goal',
