@@ -7,12 +7,14 @@ class PoseOverlayPainter extends CustomPainter {
   final int frameWidth;
   final int frameHeight;
   final InputImageRotation rotation;
+  final Rect? previewRect; // The actual area where camera is displayed
 
   PoseOverlayPainter({
     required this.landmarks,
     required this.frameWidth,
     required this.frameHeight,
     required this.rotation,
+    this.previewRect,
   });
 
   static const double _minLikelihood = 0.5;
@@ -78,6 +80,16 @@ class PoseOverlayPainter extends CustomPainter {
       rotation: rotation,
     );
 
+    // If we have the preview rect (the actual camera display area),
+    // map normalized point directly within that rect, not the full canvas.
+    if (previewRect != null) {
+      return Offset(
+        previewRect!.left + (normalized.dx * previewRect!.width),
+        previewRect!.top + (normalized.dy * previewRect!.height),
+      );
+    }
+
+    // Fallback to full canvas mapping if preview rect not provided.
     return PreviewCoordinateMapper.mapNormalizedPoint(
       normalizedPoint: normalized,
       canvasSize: size,
@@ -92,6 +104,7 @@ class PoseOverlayPainter extends CustomPainter {
     return oldDelegate.landmarks != landmarks ||
         oldDelegate.frameWidth != frameWidth ||
         oldDelegate.frameHeight != frameHeight ||
-        oldDelegate.rotation != rotation;
+        oldDelegate.rotation != rotation ||
+        oldDelegate.previewRect != previewRect;
   }
 }

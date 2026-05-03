@@ -1,6 +1,6 @@
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
-import '../../../core/constants/exercise_thresholds.dart';
 import '../../../core/models/analysis_result.dart';
+import '../../../core/models/runtime_tuning.dart';
 import '../utils/angle_calculator.dart';
 import '../utils/landmark_validator.dart';
 import 'base_analyser.dart';
@@ -9,6 +9,11 @@ import 'base_analyser.dart';
 class PlankAnalyser extends BaseAnalyser {
   DateTime? _holdStartAt;
   int _lastMilestoneCount = 0;
+  PlankRuntimeTuning _tuning = PlankRuntimeTuning.defaults();
+
+  void setTuning(PlankRuntimeTuning tuning) {
+    _tuning = tuning;
+  }
 
   @override
   AnalysisResult analyse(List<PoseLandmark> landmarks) {
@@ -35,7 +40,7 @@ class PlankAnalyser extends BaseAnalyser {
     final hip = useLeftSide ? leftHip : rightHip;
     final ankle = useLeftSide ? leftAnkle : rightAnkle;
 
-    final bodyLineAngle = AngleCalculator.fromCoordinates(
+    final rawBodyLineAngle = AngleCalculator.fromCoordinates(
       ax: shoulder.x,
       ay: shoulder.y,
       bx: hip.x,
@@ -43,19 +48,20 @@ class PlankAnalyser extends BaseAnalyser {
       cx: ankle.x,
       cy: ankle.y,
     );
+    final bodyLineAngle = smoothAngle('plank.bodyLineAngle', rawBodyLineAngle);
 
-    final avgHipY = (leftHip.y + rightHip.y) / 2;
+    final avgHipY = smoothMotion('plank.avgHipY', (leftHip.y + rightHip.y) / 2);
     final hipDrift = previousHipY == 0 ? 0.0 : (avgHipY - previousHipY).abs();
     previousHipY = avgHipY;
 
     final mistakes = <String>[];
-    if (bodyLineAngle < PlankThresholds.bodyLineMinAngle) {
+    if (bodyLineAngle < _tuning.bodyLineMinAngle) {
       mistakes.add('Lift your hips — avoid lower-back sag');
-    } else if (bodyLineAngle > PlankThresholds.bodyLineMaxAngle) {
+    } else if (bodyLineAngle > _tuning.bodyLineMaxAngle) {
       mistakes.add('Lower your hips slightly — avoid piking');
     }
 
-    if (hipDrift > PlankThresholds.maxHipDrift) {
+    if (hipDrift > _tuning.maxHipDrift) {
       mistakes.add('Keep your hips stable and avoid bouncing');
     }
 
@@ -70,7 +76,7 @@ class PlankAnalyser extends BaseAnalyser {
     if (isValidHoldFrame) {
       _holdStartAt ??= now;
       final elapsed = now.difference(_holdStartAt!).inSeconds;
-      final milestones = elapsed ~/ PlankThresholds.holdMilestoneSeconds;
+      final milestones = elapsed ~/ _tuning.holdMilestoneSeconds;
       if (milestones > repCount) {
         repCount = milestones;
       }

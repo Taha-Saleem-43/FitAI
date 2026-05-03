@@ -1,6 +1,7 @@
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import '../../../core/constants/exercise_thresholds.dart';
 import '../../../core/models/analysis_result.dart';
+import '../../../core/models/runtime_tuning.dart';
 import '../utils/angle_calculator.dart';
 import '../utils/landmark_validator.dart';
 import '../utils/pushup_rep_state_machine.dart';
@@ -9,6 +10,11 @@ import 'base_analyser.dart';
 /// Push-up specific analyser.
 class PushupAnalyser extends BaseAnalyser {
   final PushupRepStateMachine _stateMachine = PushupRepStateMachine();
+  PushupRuntimeTuning _tuning = PushupRuntimeTuning.defaults();
+
+  void setTuning(PushupRuntimeTuning tuning) {
+    _tuning = tuning;
+  }
 
   @override
   AnalysisResult analyse(List<PoseLandmark> landmarks) {
@@ -42,7 +48,20 @@ class PushupAnalyser extends BaseAnalyser {
       elbow: rElbow,
       wrist: rWrist,
     );
-    final avgElbowAngle = (leftElbowAngle + rightElbowAngle) / 2;
+    final leftElbowConfidence = meanConfidence([lShoulder, lElbow, lWrist]);
+    final rightElbowConfidence = meanConfidence([rShoulder, rElbow, rWrist]);
+    final rawAvgElbowAngle = confidenceWeightedAverage(
+      firstValue: leftElbowAngle,
+      firstConfidence: leftElbowConfidence,
+      secondValue: rightElbowAngle,
+      secondConfidence: rightElbowConfidence,
+    );
+    final avgElbowAngle = smoothAngle('pushup.avgElbowAngle', rawAvgElbowAngle);
+    final dynamicHysteresis = adaptiveHysteresis(
+      signalKey: 'pushup.avgElbowAngle',
+      currentRawValue: rawAvgElbowAngle,
+      baseHysteresis: _tuning.hysteresis,
+    );
 
     double? avgBodyLineAngle;
     if (lHip != null && rHip != null && lAnkle != null && rAnkle != null) {
@@ -62,11 +81,30 @@ class PushupAnalyser extends BaseAnalyser {
         cx: rAnkle.x,
         cy: rAnkle.y,
       );
-      avgBodyLineAngle = (leftBodyLineAngle + rightBodyLineAngle) / 2;
+      final leftBodyConfidence = meanConfidence([lShoulder, lHip, lAnkle]);
+      final rightBodyConfidence = meanConfidence([rShoulder, rHip, rAnkle]);
+      final rawAvgBodyLineAngle = confidenceWeightedAverage(
+        firstValue: leftBodyLineAngle,
+        firstConfidence: leftBodyConfidence,
+        secondValue: rightBodyLineAngle,
+        secondConfidence: rightBodyConfidence,
+      );
+      avgBodyLineAngle = smoothAngle('pushup.avgBodyLineAngle', rawAvgBodyLineAngle);
     }
 
     final avgShoulderY = (lShoulder.y + rShoulder.y) / 2;
-    final isMoving = checkMotion(avgShoulderY);
+    final scale = estimateBodyScale(map);
+    // Loosened: allow slower / smoother reps to still count.
+    final normalizedMotionThreshold =
+        (PushupThresholds.motionThreshold *
+                _tuning.motionGateMultiplier *
+                (scale / 200.0)) *
+            0.70;
+    final isMoving = checkMotion(
+      signalKey: 'pushup.shoulderY',
+      currentY: avgShoulderY,
+      motionThreshold: normalizedMotionThreshold,
+    );
     final isCountReady = true;
 
     final mistakes = _evaluateForm(
@@ -81,7 +119,12 @@ class PushupAnalyser extends BaseAnalyser {
 
     var repCompleted = false;
     if (isMoving && isCountReady) {
-      repCompleted = _stateMachine.update(avgElbowAngle);
+      repCompleted = _stateMachine.update(
+        avgElbowAngle,
+        downAngle: _tuning.elbowDownAngle,
+        upAngle: _tuning.elbowUpAngle,
+        hysteresis: dynamicHysteresis,
+      );
       if (repCompleted) {
         recordRepScore(currentFormScore);
       }
@@ -120,7 +163,7 @@ class PushupAnalyser extends BaseAnalyser {
     final mistakes = <String>[];
 
     if (bodyLineAngle != null &&
-        bodyLineAngle < PushupThresholds.bodyLineMinAngle) {
+        bodyLineAngle < _tuning.bodyLineMinAngle) {
       mistakes.add('Keep your body straight from shoulders to ankles');
     }
 

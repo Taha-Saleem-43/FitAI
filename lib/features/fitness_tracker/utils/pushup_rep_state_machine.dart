@@ -25,10 +25,15 @@ class PushupRepStateMachine {
 
   /// Feed the current average elbow angle every frame.
   /// Returns true on the exact frame a valid rep is completed.
-  bool update(double elbowAngle) {
-    const down = PushupThresholds.elbowDownAngle;
-    const up = PushupThresholds.elbowUpAngle;
-    const h = PushupThresholds.hysteresis;
+  bool update(
+    double elbowAngle, {
+    double downAngle = PushupThresholds.elbowDownAngle,
+    double upAngle = PushupThresholds.elbowUpAngle,
+    double hysteresis = PushupThresholds.hysteresis,
+  }) {
+    final down = downAngle;
+    final up = upAngle;
+    final h = hysteresis;
 
     switch (_phase) {
       case _PushupPhase.plank:

@@ -24,10 +24,15 @@ class RepStateMachine {
 
   /// Feed the current knee angle every frame.
   /// Returns true on the exact frame a valid rep is completed.
-  bool update(double kneeAngle) {
-    const down = SquatThresholds.kneeDownAngle;
-    const up   = SquatThresholds.kneeUpAngle;
-    const h    = SquatThresholds.hysteresis;
+  bool update(
+    double kneeAngle, {
+    double downAngle = SquatThresholds.kneeDownAngle,
+    double upAngle = SquatThresholds.kneeUpAngle,
+    double hysteresis = SquatThresholds.hysteresis,
+  }) {
+    final down = downAngle;
+    final up = upAngle;
+    final h = hysteresis;
 
     switch (_phase) {
       case _SquatPhase.standing:

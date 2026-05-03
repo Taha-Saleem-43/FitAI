@@ -14,8 +14,10 @@ class PoseDetectorService {
   bool _isProcessing = false;
   bool _isInitialized = false;
   bool _lastFrameDroppedForBackpressure = false;
+  double? _lastLumaMean;
 
   bool get lastFrameDroppedForBackpressure => _lastFrameDroppedForBackpressure;
+  double? get lastLumaMean => _lastLumaMean;
 
   /// Must be called once before processFrame.
   /// Uses STREAM mode for real-time performance.
@@ -51,6 +53,7 @@ class PoseDetectorService {
     _isProcessing = true;
 
     try {
+      _lastLumaMean = _estimateLumaMean(image);
       final inputImage = _buildInputImage(image, rotation);
       if (inputImage == null) return [];
 
@@ -65,6 +68,24 @@ class PoseDetectorService {
     } finally {
       _isProcessing = false;
     }
+  }
+
+  // Very cheap lighting proxy from Y plane (0-255). Helps adapt thresholds.
+  double? _estimateLumaMean(CameraImage image) {
+    if (image.planes.isEmpty) return null;
+    final bytes = image.planes.first.bytes;
+    if (bytes.isEmpty) return null;
+
+    // Sample every N bytes for speed.
+    const step = 80;
+    var sum = 0;
+    var count = 0;
+    for (var i = 0; i < bytes.length; i += step) {
+      sum += bytes[i];
+      count++;
+    }
+    if (count == 0) return null;
+    return sum / count;
   }
 
   /// Converts a CameraImage (YUV420 on Android) into the

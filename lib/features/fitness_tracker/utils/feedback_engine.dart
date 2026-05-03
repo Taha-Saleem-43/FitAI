@@ -48,3 +48,127 @@ class FeedbackEngine {
     return 'Rep $repCount — keep it up!';
   }
 }
+
+class GuidanceSnapshot {
+  final String feedback;
+  final String validation;
+  final String mistakes;
+
+  const GuidanceSnapshot({
+    required this.feedback,
+    required this.validation,
+    required this.mistakes,
+  });
+
+  factory GuidanceSnapshot.waiting() {
+    return const GuidanceSnapshot(
+      feedback: 'Align your body inside the frame to begin analysis',
+      validation: 'Waiting',
+      mistakes: 'No major form issues',
+    );
+  }
+}
+
+class GuidanceStabilizer {
+  // Balanced-stable profile tuned for noisy real-time landmarks.
+  static const int _feedbackHoldMs = 900;
+  static const int _validationHoldMs = 850;
+  static const int _mistakesHoldMs = 950;
+
+  final _feedbackLane = _StickyTextLane();
+  final _validationLane = _StickyTextLane();
+  final _mistakesLane = _StickyTextLane();
+
+  void reset() {
+    _feedbackLane.reset();
+    _validationLane.reset();
+    _mistakesLane.reset();
+  }
+
+  GuidanceSnapshot update(AnalysisResult result, {DateTime? now}) {
+    final currentTime = now ?? DateTime.now();
+
+    final rawFeedback = FeedbackEngine.getMessage(result);
+    final rawValidation = result.invalidReason ??
+        (result.isValid ? 'Frame valid' : 'Waiting');
+    final rawMistakes = result.mistakes.isEmpty
+        ? 'No major form issues'
+        : result.mistakes.join(' • ');
+
+    final stableFeedback = _feedbackLane.resolve(
+      rawFeedback,
+      now: currentTime,
+      minStreakToSwitch: result.repCompleted ? 1 : 3,
+      minHoldMs: result.repCompleted ? 0 : _feedbackHoldMs,
+    );
+    final stableValidation = _validationLane.resolve(
+      rawValidation,
+      now: currentTime,
+      minStreakToSwitch: result.invalidReason != null ? 3 : 4,
+      minHoldMs: _validationHoldMs,
+    );
+    final stableMistakes = _mistakesLane.resolve(
+      rawMistakes,
+      now: currentTime,
+      minStreakToSwitch: result.mistakes.isNotEmpty ? 3 : 4,
+      minHoldMs: _mistakesHoldMs,
+    );
+
+    return GuidanceSnapshot(
+      feedback: stableFeedback,
+      validation: stableValidation,
+      mistakes: stableMistakes,
+    );
+  }
+}
+
+class _StickyTextLane {
+  String? _displayed;
+  String? _candidate;
+  int _candidateStreak = 0;
+  DateTime _lastSwitchAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  void reset() {
+    _displayed = null;
+    _candidate = null;
+    _candidateStreak = 0;
+    _lastSwitchAt = DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
+  String resolve(
+    String next, {
+    required DateTime now,
+    required int minStreakToSwitch,
+    required int minHoldMs,
+  }) {
+    if (_displayed == null) {
+      _displayed = next;
+      _candidate = next;
+      _candidateStreak = 1;
+      _lastSwitchAt = now;
+      return next;
+    }
+
+    if (next == _displayed) {
+      _candidate = next;
+      _candidateStreak = 1;
+      return _displayed!;
+    }
+
+    if (next == _candidate) {
+      _candidateStreak++;
+    } else {
+      _candidate = next;
+      _candidateStreak = 1;
+    }
+
+    final heldLongEnough =
+        now.difference(_lastSwitchAt).inMilliseconds >= minHoldMs;
+    if (_candidateStreak >= minStreakToSwitch && heldLongEnough) {
+      _displayed = next;
+      _lastSwitchAt = now;
+    }
+
+    return _displayed!;
+  }
+}

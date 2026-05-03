@@ -20,24 +20,31 @@ class CameraService {
   /// Medium resolution (720p) balances ML Kit accuracy vs performance.
   /// High resolution (1080p) causes frame processing lag on mid-range devices.
   Future<void> initialize() async {
-    final cameras = await availableCameras();
-    if (cameras.isEmpty) throw Exception('No cameras found on this device');
+    try {
+      final cameras = await availableCameras();
+      if (cameras.isEmpty) throw Exception('No cameras found on this device');
 
-    // Use back camera for exercise tracking (side view)
-    final backCamera = cameras.firstWhere(
-      (c) => c.lensDirection == CameraLensDirection.back,
-      orElse: () => cameras.first,
-    );
+      // Use back camera for exercise tracking (side view)
+      final backCamera = cameras.firstWhere(
+        (c) => c.lensDirection == CameraLensDirection.back,
+        orElse: () => cameras.first,
+      );
 
-    _controller = CameraController(
-      backCamera,
-      ResolutionPreset.medium, // 720p — best balance for ML Kit
-      enableAudio: false,       // no audio needed
-      imageFormatGroup: ImageFormatGroup.nv21, // most stable for ML Kit on Android
-    );
+      _controller = CameraController(
+        backCamera,
+        ResolutionPreset.medium, // 720p — best balance for ML Kit
+        enableAudio: false,       // no audio needed
+        imageFormatGroup: ImageFormatGroup.nv21, // most stable for ML Kit on Android
+      );
 
-    await _controller!.initialize();
-    await _controller!.lockCaptureOrientation(DeviceOrientation.portraitUp);
+      await _controller!.initialize();
+      await _controller!.lockCaptureOrientation(DeviceOrientation.portraitUp);
+    } catch (_) {
+      // Ensure we don't keep a half-initialized controller around.
+      await _controller?.dispose();
+      _controller = null;
+      rethrow;
+    }
   }
 
   /// Starts the image stream and calls [onFrame] for each frame.

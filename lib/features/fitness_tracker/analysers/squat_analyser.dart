@@ -1,6 +1,7 @@
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import '../../../core/constants/exercise_thresholds.dart';
 import '../../../core/models/analysis_result.dart';
+import '../../../core/models/runtime_tuning.dart';
 import '../utils/landmark_validator.dart';
 import '../utils/rep_state_machine.dart';
 import 'base_analyser.dart';
@@ -14,6 +15,11 @@ import 'base_analyser.dart';
 /// Called every camera frame by PoseDetectorService.
 class SquatAnalyser extends BaseAnalyser {
   final RepStateMachine _stateMachine = RepStateMachine();
+  SquatRuntimeTuning _tuning = SquatRuntimeTuning.defaults();
+
+  void setTuning(SquatRuntimeTuning tuning) {
+    _tuning = tuning;
+  }
 
   @override
   AnalysisResult analyse(List<PoseLandmark> landmarks) {
@@ -27,7 +33,11 @@ class SquatAnalyser extends BaseAnalyser {
       );
     }
 
-    if (!LandmarkValidator.isBodyCentered(map)) {
+    if (!LandmarkValidator.isBodyCentered(
+      map,
+      frameWidth: frameWidth,
+      frameHeight: frameHeight,
+    )) {
       return AnalysisResult.invalid(
         repCount: _stateMachine.repCount,
         reason: 'Keep your body centered inside the guide box.',
@@ -42,7 +52,9 @@ class SquatAnalyser extends BaseAnalyser {
     }
 
     // ── Step 2: Squat landmark validation ─────────────────────────
-    if (!LandmarkValidator.isSquatFrameValid(map)) {
+    // Side-view squat users may partially occlude one leg chain, so accept
+    // either the left or right leg as long as one full chain is reliable.
+    if (!LandmarkValidator.isSquatFrameValidEitherSide(map)) {
       return AnalysisResult.invalid(
         repCount: _stateMachine.repCount,
         reason: 'Keep your full body in frame and face sideways',
@@ -57,20 +69,70 @@ class SquatAnalyser extends BaseAnalyser {
     final lAnkle  = map[PoseLandmarkType.leftAnkle]!;
     final rAnkle  = map[PoseLandmarkType.rightAnkle]!;
     final lShoulder = map[PoseLandmarkType.leftShoulder];
+    final rShoulder = map[PoseLandmarkType.rightShoulder];
 
     // ── Step 4: Calculate angles ───────────────────────────────────
     final leftKneeAngle  = kneeAngle(hip: lHip, knee: lKnee, ankle: lAnkle);
     final rightKneeAngle = kneeAngle(hip: rHip, knee: rKnee, ankle: rAnkle);
-    final avgKneeAngle   = (leftKneeAngle + rightKneeAngle) / 2;
+    final leftKneeConfidence = meanConfidence([lHip, lKnee, lAnkle]);
+    final rightKneeConfidence = meanConfidence([rHip, rKnee, rAnkle]);
+    final rawAvgKneeAngle = confidenceWeightedAverage(
+      firstValue: leftKneeAngle,
+      firstConfidence: leftKneeConfidence,
+      secondValue: rightKneeAngle,
+      secondConfidence: rightKneeConfidence,
+    );
+    final avgKneeAngle = smoothAngle('squat.avgKneeAngle', rawAvgKneeAngle);
+    final dynamicHysteresis = adaptiveHysteresis(
+      signalKey: 'squat.avgKneeAngle',
+      currentRawValue: rawAvgKneeAngle,
+      baseHysteresis: _tuning.hysteresis,
+    );
 
     double? spine;
-    if (lShoulder != null) {
-      spine = backAngle(shoulder: lShoulder, hip: lHip, knee: lKnee);
+    if (lShoulder != null && rShoulder != null) {
+      final leftSpine = backAngle(shoulder: lShoulder, hip: lHip, knee: lKnee);
+      final rightSpine = backAngle(
+        shoulder: rShoulder,
+        hip: rHip,
+        knee: rKnee,
+      );
+      final leftSpineConfidence = meanConfidence([lShoulder, lHip, lKnee]);
+      final rightSpineConfidence = meanConfidence([rShoulder, rHip, rKnee]);
+      final rawSpine = confidenceWeightedAverage(
+        firstValue: leftSpine,
+        firstConfidence: leftSpineConfidence,
+        secondValue: rightSpine,
+        secondConfidence: rightSpineConfidence,
+      );
+      spine = smoothAngle('squat.spineAngle', rawSpine);
+    } else if (lShoulder != null) {
+      final rawSpine = backAngle(shoulder: lShoulder, hip: lHip, knee: lKnee);
+      spine = smoothAngle('squat.spineAngle', rawSpine);
+    } else if (rShoulder != null) {
+      final rawSpine = backAngle(shoulder: rShoulder, hip: rHip, knee: rKnee);
+      spine = smoothAngle('squat.spineAngle', rawSpine);
     }
 
     // ── Step 5: Check motion ───────────────────────────────────────
     final avgHipY  = (lHip.y + rHip.y) / 2;
-    final isMoving = checkMotion(avgHipY);
+    final scale = estimateBodyScale(map);
+    // Loosen motion gating only when both legs are confidently visible.
+    // This helps slow/controlled reps count without making partial/noisy frames
+    // accidentally drive the rep state machine.
+    final bothLegsConfident =
+        leftKneeConfidence >= 0.60 && rightKneeConfidence >= 0.60;
+    final motionLoosenFactor = bothLegsConfident ? 0.50 : 0.70;
+    final normalizedMotionThreshold =
+        (SquatThresholds.motionThreshold *
+                _tuning.motionGateMultiplier *
+                (scale / 200.0)) *
+            motionLoosenFactor;
+    final isMoving = checkMotion(
+      signalKey: 'squat.hipY',
+      currentY: avgHipY,
+      motionThreshold: normalizedMotionThreshold,
+    );
 
     // ── Step 6: Evaluate form ──────────────────────────────────────
     final mistakes = _evaluateForm(
@@ -86,7 +148,12 @@ class SquatAnalyser extends BaseAnalyser {
     // ── Step 7: Update rep state machine ──────────────────────────
     bool repCompleted = false;
     if (isMoving) {
-      repCompleted = _stateMachine.update(avgKneeAngle);
+      repCompleted = _stateMachine.update(
+        avgKneeAngle,
+        downAngle: _tuning.kneeDownAngle,
+        upAngle: _tuning.kneeUpAngle,
+        hysteresis: dynamicHysteresis,
+      );
       if (repCompleted) {
         recordRepScore(currentFormScore);
       }
@@ -143,8 +210,8 @@ class SquatAnalyser extends BaseAnalyser {
     }
 
     // Insufficient depth — warn only when descending near but not reaching bottom
-    if (kneeAngle > SquatThresholds.depthWarnLow &&
-        kneeAngle < SquatThresholds.depthWarnHigh) {
+    if (kneeAngle > _tuning.depthWarnLow &&
+        kneeAngle < _tuning.depthWarnHigh) {
       mistakes.add('Go lower — reach parallel');
     }
 

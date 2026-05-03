@@ -5,6 +5,77 @@ import '../../../core/constants/exercise_thresholds.dart';
 /// Every camera frame passes through here first.
 /// Bad frames are dropped before any angle calculation runs.
 class LandmarkValidator {
+  /// Coarse "is this likely a real human pose?" gate used at the pipeline level
+  /// to prevent false positives (random objects triggering pose output).
+  ///
+  /// This is intentionally exercise-agnostic and focuses on:
+  /// - enough core landmarks with decent confidence
+  /// - reasonable on-screen size (not tiny noise)
+  /// - plausible vertical body order
+  static bool isLikelyHumanPose(
+    Map<PoseLandmarkType, PoseLandmark> landmarks, {
+    required int frameWidth,
+    required int frameHeight,
+    double minConfidence = 0.45,
+    double minWidthFraction = 0.14,
+    double minHeightFraction = 0.22,
+  }) {
+    if (frameWidth <= 0 || frameHeight <= 0) return false;
+
+    const core = <PoseLandmarkType>[
+      PoseLandmarkType.leftShoulder,
+      PoseLandmarkType.rightShoulder,
+      PoseLandmarkType.leftHip,
+      PoseLandmarkType.rightHip,
+      PoseLandmarkType.leftKnee,
+      PoseLandmarkType.rightKnee,
+      PoseLandmarkType.leftAnkle,
+      PoseLandmarkType.rightAnkle,
+    ];
+
+    final points = <PoseLandmark>[];
+    var sumConf = 0.0;
+    var confCount = 0;
+    for (final type in core) {
+      final lm = landmarks[type];
+      if (lm == null) continue;
+      if (lm.likelihood < minConfidence) continue;
+      points.add(lm);
+      sumConf += lm.likelihood.clamp(0.0, 1.0);
+      confCount++;
+    }
+
+    // Need at least hips + a couple of lower-body points to be believable.
+    final hasHips = (landmarks[PoseLandmarkType.leftHip]?.likelihood ?? 0) >= minConfidence ||
+        (landmarks[PoseLandmarkType.rightHip]?.likelihood ?? 0) >= minConfidence;
+    if (!hasHips) return false;
+    if (points.length < 5) return false;
+    if (confCount == 0) return false;
+    final meanConf = sumConf / confCount;
+    if (meanConf < minConfidence) return false;
+
+    var minX = points.first.x;
+    var maxX = points.first.x;
+    var minY = points.first.y;
+    var maxY = points.first.y;
+    for (final p in points.skip(1)) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+
+    final w = (maxX - minX).abs();
+    final h = (maxY - minY).abs();
+    if (w < frameWidth * minWidthFraction) return false;
+    if (h < frameHeight * minHeightFraction) return false;
+
+    // If enough landmarks exist, ensure the vertical order is plausible.
+    if (!hasValidBodyOrder(landmarks)) return false;
+
+    return true;
+  }
+
   /// Returns true only if all squat-critical landmarks
   /// are present and above the confidence threshold.
   static bool isSquatFrameValid(
@@ -26,6 +97,38 @@ class LandmarkValidator {
     }
 
     return true;
+  }
+
+  /// Looser squat validity: accept either left OR right leg chain.
+  /// This supports true side-view where one leg is partially occluded.
+  static bool isSquatFrameValidEitherSide(
+    Map<PoseLandmarkType, PoseLandmark> landmarks,
+  ) {
+    bool chainOk(
+      PoseLandmarkType hip,
+      PoseLandmarkType knee,
+      PoseLandmarkType ankle,
+    ) {
+      final h = landmarks[hip];
+      final k = landmarks[knee];
+      final a = landmarks[ankle];
+      if (h == null || k == null || a == null) return false;
+      return h.likelihood >= SquatThresholds.landmarkMinConfidence &&
+          k.likelihood >= SquatThresholds.landmarkMinConfidence &&
+          a.likelihood >= SquatThresholds.landmarkMinConfidence;
+    }
+
+    final leftOk = chainOk(
+      PoseLandmarkType.leftHip,
+      PoseLandmarkType.leftKnee,
+      PoseLandmarkType.leftAnkle,
+    );
+    final rightOk = chainOk(
+      PoseLandmarkType.rightHip,
+      PoseLandmarkType.rightKnee,
+      PoseLandmarkType.rightAnkle,
+    );
+    return leftOk || rightOk;
   }
 
   /// Returns true only if all push-up critical landmarks
@@ -147,9 +250,9 @@ class LandmarkValidator {
   static bool isUserMoving({
     required double currentHipY,
     required double previousHipY,
+    double motionThreshold = SquatThresholds.motionThreshold,
   }) {
-    return (currentHipY - previousHipY).abs() >
-        SquatThresholds.motionThreshold;
+    return (currentHipY - previousHipY).abs() > motionThreshold;
   }
 
   /// Shoulders must be above hips, hips above knees, knees above ankles.
@@ -181,6 +284,7 @@ class LandmarkValidator {
   /// Keep the body centered enough for stable tracking.
   static bool isBodyCentered(
     Map<PoseLandmarkType, PoseLandmark> landmarks,
+    {int? frameWidth, int? frameHeight}
   ) {
     const required = [
       PoseLandmarkType.leftShoulder,
@@ -210,6 +314,20 @@ class LandmarkValidator {
     final centerX = (minX + maxX) / 2;
     final bodyWidth = (maxX - minX).abs();
 
+    if (frameWidth != null && frameWidth > 0) {
+      // Normalize width requirement and centering to the actual frame size.
+      // This avoids device-specific pixel magic numbers.
+      // Loosened slightly: allow more distance from camera.
+      final minBodyWidth = frameWidth * 0.14; // ~14% of frame width
+      if (bodyWidth < minBodyWidth) return false;
+
+      // Loosened: wider acceptable center band.
+      final minCenter = frameWidth * 0.22;
+      final maxCenter = frameWidth * 0.78;
+      return centerX > minCenter && centerX < maxCenter;
+    }
+
+    // Fallback for callers that don't provide frame dimensions.
     if (bodyWidth < 60) return false;
 
     // Since ML Kit coordinates are image-space pixels, this threshold is
