@@ -1,0 +1,536 @@
+{
+  "schemaVersion": "1.0",
+  "units": "per_100g",
+  "note": "Nutrition values are standard per-100g values for common foods. Exact values may vary slightly by brand and cooking method.",
+  "foods": [
+    {
+      "id": "egg_whole_raw",
+      "name": "Egg, whole, raw",
+      "alternativeNames": [
+        "Eggs",
+        "Boiled egg",
+        "Scrambled egg"
+      ],
+      "category": "protein",
+      "region": [
+        "global"
+      ],
+      "serving": {
+        "amount": 100,
+        "unit": "g",
+        "description": "About 2 large eggs"
+      },
+      "nutritionPer100g": {
+        "calories": 143,
+        "protein": 12.6,
+        "carbs": 0.7,
+        "fat": 9.5,
+        "fiber": 0.0,
+        "sugar": 0.7,
+        "sodiumMg": 142,
+        "satFat": 3.1
+      },
+      "source": "USDA FoodData Central / standard whole egg values"
+    },
+    {
+      "id": "chicken_breast_cooked",
+      "name": "Chicken breast, roasted, skinless",
+      "alternativeNames": [
+        "Chicken breast",
+        "Grilled chicken"
+      ],
+      "category": "protein",
+      "region": [
+        "global"
+      ],
+      "serving": {
+        "amount": 100,
+        "unit": "g",
+        "description": "Cooked, skinless breast meat"
+      },
+      "nutritionPer100g": {
+        "calories": 165,
+        "protein": 31.0,
+        "carbs": 0.0,
+        "fat": 3.6,
+        "fiber": 0.0,
+        "sugar": 0.0,
+        "sodiumMg": 74,
+        "satFat": 1.0
+      },
+      "source": "USDA FSIS Chicken & Turkey nutrition facts / USDA-based references"
+    },
+    {
+      "id": "white_rice_cooked",
+      "name": "Rice, white, cooked",
+      "alternativeNames": [
+        "Cooked white rice",
+        "Boiled rice"
+      ],
+      "category": "carb",
+      "region": [
+        "global"
+      ],
+      "serving": {
+        "amount": 100,
+        "unit": "g",
+        "description": "Cooked, unenriched white rice"
+      },
+      "nutritionPer100g": {
+        "calories": 130,
+        "protein": 2.7,
+        "carbs": 28.2,
+        "fat": 0.3,
+        "fiber": 0.4,
+        "sugar": 0.1,
+        "sodiumMg": 1,
+        "satFat": 0.1
+      },
+      "source": "USDA FoodData Central / standard cooked white rice values"
+    },
+    {
+      "id": "oats_raw",
+      "name": "Oats, dry",
+      "alternativeNames": [
+        "Oats",
+        "Rolled oats",
+        "Oatmeal (dry)"
+      ],
+      "category": "carb",
+      "region": [
+        "global"
+      ],
+      "serving": {
+        "amount": 100,
+        "unit": "g",
+        "description": "Dry oats"
+      },
+      "nutritionPer100g": {
+        "calories": 389,
+        "protein": 16.9,
+        "carbs": 66.3,
+        "fat": 6.9,
+        "fiber": 10.6,
+        "sugar": 0.9,
+        "sodiumMg": 2,
+        "satFat": 1.2
+      },
+      "source": "USDA FoodData Central / standard dry oats values"
+    },
+    {
+      "id": "whole_milk",
+      "name": "Milk, whole",
+      "alternativeNames": [
+        "Whole milk",
+        "Full-fat milk"
+      ],
+      "category": "dairy",
+      "region": [
+        "global"
+      ],
+      "serving": {
+        "amount": 100,
+        "unit": "g",
+        "description": "Whole milk"
+      },
+      "nutritionPer100g": {
+        "calories": 61,
+        "protein": 3.2,
+        "carbs": 4.8,
+        "fat": 3.3,
+        "fiber": 0.0,
+        "sugar": 4.8,
+        "sodiumMg": 43,
+        "satFat": 1.9
+      },
+      "source": "USDA-based standard whole milk values"
+    },
+    {
+      "id": "plain_yogurt_lowfat",
+      "name": "Plain yogurt, low fat",
+      "alternativeNames": [
+        "Yogurt",
+        "Plain yogurt"
+      ],
+      "category": "dairy",
+      "region": [
+        "global"
+      ],
+      "serving": {
+        "amount": 100,
+        "unit": "g",
+        "description": "Plain low-fat yogurt"
+      },
+      "nutritionPer100g": {
+        "calories": 63,
+        "protein": 5.3,
+        "carbs": 7.0,
+        "fat": 1.6,
+        "fiber": 0.0,
+        "sugar": 7.0,
+        "sodiumMg": 70,
+        "satFat": 1.0
+      },
+      "source": "USDA/FoodData Central style plain low-fat yogurt values"
+    },
+    {
+      "id": "banana_raw",
+      "name": "Banana, raw",
+      "alternativeNames": [
+        "Banana"
+      ],
+      "category": "fruit",
+      "region": [
+        "global"
+      ],
+      "serving": {
+        "amount": 100,
+        "unit": "g",
+        "description": "Raw banana flesh"
+      },
+      "nutritionPer100g": {
+        "calories": 89,
+        "protein": 1.1,
+        "carbs": 22.8,
+        "fat": 0.3,
+        "fiber": 2.6,
+        "sugar": 12.2,
+        "sodiumMg": 1,
+        "satFat": 0.1
+      },
+      "source": "USDA FoodData Central / standard banana values"
+    },
+    {
+      "id": "apple_raw",
+      "name": "Apple, raw, with skin",
+      "alternativeNames": [
+        "Apple"
+      ],
+      "category": "fruit",
+      "region": [
+        "global"
+      ],
+      "serving": {
+        "amount": 100,
+        "unit": "g",
+        "description": "Raw apple with skin"
+      },
+      "nutritionPer100g": {
+        "calories": 52,
+        "protein": 0.3,
+        "carbs": 13.8,
+        "fat": 0.2,
+        "fiber": 2.4,
+        "sugar": 10.4,
+        "sodiumMg": 1,
+        "satFat": 0.0
+      },
+      "source": "USDA FoodData Central / standard apple values"
+    },
+    {
+      "id": "white_bread",
+      "name": "Bread, white",
+      "alternativeNames": [
+        "White bread",
+        "Toast"
+      ],
+      "category": "carb",
+      "region": [
+        "global"
+      ],
+      "serving": {
+        "amount": 100,
+        "unit": "g",
+        "description": "White sandwich bread"
+      },
+      "nutritionPer100g": {
+        "calories": 266,
+        "protein": 7.6,
+        "carbs": 50.6,
+        "fat": 3.3,
+        "fiber": 2.7,
+        "sugar": 4.6,
+        "sodiumMg": 490,
+        "satFat": 0.8
+      },
+      "source": "USDA-based white bread values"
+    },
+    {
+      "id": "lentils_cooked",
+      "name": "Lentils, cooked",
+      "alternativeNames": [
+        "Daal",
+        "Boiled lentils"
+      ],
+      "category": "mixed",
+      "region": [
+        "south_asian",
+        "global"
+      ],
+      "serving": {
+        "amount": 100,
+        "unit": "g",
+        "description": "Cooked lentils/daal without added oil"
+      },
+      "nutritionPer100g": {
+        "calories": 116,
+        "protein": 9.0,
+        "carbs": 20.1,
+        "fat": 0.4,
+        "fiber": 7.9,
+        "sugar": 1.8,
+        "sodiumMg": 2,
+        "satFat": 0.1
+      },
+      "source": "USDA/FoodData Central style cooked lentils values"
+    },
+    {
+      "id": "olive_oil",
+      "name": "Olive oil",
+      "alternativeNames": [
+        "Cooking oil",
+        "Extra virgin olive oil"
+      ],
+      "category": "fat",
+      "region": [
+        "global"
+      ],
+      "serving": {
+        "amount": 100,
+        "unit": "g",
+        "description": "Pure olive oil"
+      },
+      "nutritionPer100g": {
+        "calories": 884,
+        "protein": 0.0,
+        "carbs": 0.0,
+        "fat": 100.0,
+        "fiber": 0.0,
+        "sugar": 0.0,
+        "sodiumMg": 0,
+        "satFat": 13.8
+      },
+      "source": "USDA FoodData Central / standard olive oil values"
+    },
+    {
+      "id": "butter",
+      "name": "Butter",
+      "alternativeNames": [
+        "Unsalted butter"
+      ],
+      "category": "fat",
+      "region": [
+        "global"
+      ],
+      "serving": {
+        "amount": 100,
+        "unit": "g",
+        "description": "Butter"
+      },
+      "nutritionPer100g": {
+        "calories": 717,
+        "protein": 0.9,
+        "carbs": 0.1,
+        "fat": 81.1,
+        "fiber": 0.0,
+        "sugar": 0.1,
+        "sodiumMg": 11,
+        "satFat": 51.4
+      },
+      "source": "USDA-based standard butter values"
+    },
+    {
+      "id": "pasta_cooked",
+      "name": "Pasta, cooked",
+      "alternativeNames": [
+        "Cooked pasta",
+        "Boiled pasta"
+      ],
+      "category": "carb",
+      "region": [
+        "global"
+      ],
+      "serving": {
+        "amount": 100,
+        "unit": "g",
+        "description": "Cooked pasta, plain"
+      },
+      "nutritionPer100g": {
+        "calories": 131,
+        "protein": 5.1,
+        "carbs": 24.9,
+        "fat": 1.1,
+        "fiber": 1.3,
+        "sugar": 0.6,
+        "sodiumMg": 6,
+        "satFat": 0.2
+      },
+      "source": "USDA/FoodData Central style cooked pasta values"
+    },
+    {
+      "id": "baked_potato",
+      "name": "Potato, baked with skin",
+      "alternativeNames": [
+        "Baked potato",
+        "Potato"
+      ],
+      "category": "carb",
+      "region": [
+        "global"
+      ],
+      "serving": {
+        "amount": 100,
+        "unit": "g",
+        "description": "Baked potato with skin"
+      },
+      "nutritionPer100g": {
+        "calories": 93,
+        "protein": 2.5,
+        "carbs": 21.2,
+        "fat": 0.1,
+        "fiber": 2.2,
+        "sugar": 1.2,
+        "sodiumMg": 4,
+        "satFat": 0.0
+      },
+      "source": "USDA/FoodData Central style baked potato values"
+    },
+    {
+      "id": "iceberg_lettuce",
+      "name": "Lettuce, iceberg, raw",
+      "alternativeNames": [
+        "Lettuce",
+        "Salad greens"
+      ],
+      "category": "vegetable",
+      "region": [
+        "global"
+      ],
+      "serving": {
+        "amount": 100,
+        "unit": "g",
+        "description": "Raw iceberg lettuce"
+      },
+      "nutritionPer100g": {
+        "calories": 14,
+        "protein": 0.9,
+        "carbs": 3.0,
+        "fat": 0.1,
+        "fiber": 1.2,
+        "sugar": 1.9,
+        "sodiumMg": 10,
+        "satFat": 0.0
+      },
+      "source": "USDA/FoodData Central style iceberg lettuce values"
+    },
+    {
+      "id": "tomato_raw",
+      "name": "Tomatoes, red, ripe, raw",
+      "alternativeNames": [
+        "Tomato"
+      ],
+      "category": "vegetable",
+      "region": [
+        "global"
+      ],
+      "serving": {
+        "amount": 100,
+        "unit": "g",
+        "description": "Raw tomato"
+      },
+      "nutritionPer100g": {
+        "calories": 18,
+        "protein": 0.9,
+        "carbs": 3.9,
+        "fat": 0.2,
+        "fiber": 1.2,
+        "sugar": 2.6,
+        "sodiumMg": 5,
+        "satFat": 0.0
+      },
+      "source": "USDA/FoodData Central style tomato values"
+    },
+    {
+      "id": "cucumber_raw",
+      "name": "Cucumber, raw, with peel",
+      "alternativeNames": [
+        "Cucumber"
+      ],
+      "category": "vegetable",
+      "region": [
+        "global"
+      ],
+      "serving": {
+        "amount": 100,
+        "unit": "g",
+        "description": "Raw cucumber with peel"
+      },
+      "nutritionPer100g": {
+        "calories": 15,
+        "protein": 0.7,
+        "carbs": 3.6,
+        "fat": 0.1,
+        "fiber": 0.5,
+        "sugar": 1.7,
+        "sodiumMg": 2,
+        "satFat": 0.0
+      },
+      "source": "USDA/FoodData Central style cucumber values"
+    },
+    {
+      "id": "peanut_butter_smooth",
+      "name": "Peanut butter, smooth",
+      "alternativeNames": [
+        "Peanut butter"
+      ],
+      "category": "fat",
+      "region": [
+        "global"
+      ],
+      "serving": {
+        "amount": 100,
+        "unit": "g",
+        "description": "Smooth peanut butter"
+      },
+      "nutritionPer100g": {
+        "calories": 588,
+        "protein": 25.1,
+        "carbs": 20.0,
+        "fat": 50.4,
+        "fiber": 6.0,
+        "sugar": 9.0,
+        "sodiumMg": 17,
+        "satFat": 10.0
+      },
+      "source": "USDA Food Fact Sheet / USDA-based peanut butter values"
+    },
+    {
+      "id": "tuna_canned_water",
+      "name": "Tuna, light, canned in water, drained solids",
+      "alternativeNames": [
+        "Tuna in water",
+        "Canned tuna"
+      ],
+      "category": "protein",
+      "region": [
+        "global"
+      ],
+      "serving": {
+        "amount": 100,
+        "unit": "g",
+        "description": "Drained canned tuna in water"
+      },
+      "nutritionPer100g": {
+        "calories": 116,
+        "protein": 25.5,
+        "carbs": 0.0,
+        "fat": 0.8,
+        "fiber": 0.0,
+        "sugar": 0.0,
+        "sodiumMg": 247,
+        "satFat": 0.2
+      },
+      "source": "USDA/FoodData Central style canned tuna values"
+    }
+  ]
+}

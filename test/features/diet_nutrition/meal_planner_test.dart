@@ -1,20 +1,26 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fitai/features/diet_nutrition/data/food_data.dart' as food_data;
 import 'package:fitai/features/diet_nutrition/models/food_item.dart';
 import 'package:fitai/features/diet_nutrition/models/meal.dart';
 import 'package:fitai/features/diet_nutrition/models/user_profile.dart';
 import 'package:fitai/features/diet_nutrition/providers/diet_provider.dart';
 import 'package:fitai/features/diet_nutrition/screens/meal_plan_screen.dart';
 import 'package:fitai/features/diet_nutrition/screens/onboarding_screen.dart';
+import 'package:fitai/features/diet_nutrition/services/food_catalog_service.dart';
 import 'package:fitai/features/diet_nutrition/services/food_database_service.dart';
 import 'package:fitai/features/diet_nutrition/services/meal_plan_service.dart';
 import 'package:fitai/features/diet_nutrition/services/meal_planner.dart';
 import 'package:fitai/features/diet_nutrition/services/user_profile_service.dart';
+
+final List<FoodItem> _catalogFoods = FoodCatalogService.parseFoodsFromJson(
+  File('lib/features/diet_nutrition/data/fitai_food_database.json')
+      .readAsStringSync(),
+);
 
 class _FakeFoodDatabaseService extends FoodDatabaseService {
   _FakeFoodDatabaseService(this.foods);
@@ -91,7 +97,7 @@ class _RecordingDietNotifier extends DietNotifier {
   _RecordingDietNotifier(this.events)
       : super(
           _FakeUserProfileService(),
-          _FakeFoodDatabaseService(List<FoodItem>.of(food_data.allFoods)),
+          _FakeFoodDatabaseService(List<FoodItem>.of(_catalogFoods)),
           mealPlanService: _MemoryMealPlanService(),
         );
 
@@ -120,7 +126,7 @@ class _SwapTestDietNotifier extends DietNotifier {
   _SwapTestDietNotifier(this.mealPlanService)
       : super(
           _FakeUserProfileService(),
-          _FakeFoodDatabaseService(List<FoodItem>.of(food_data.allFoods)),
+          _FakeFoodDatabaseService(List<FoodItem>.of(_catalogFoods)),
           mealPlanService: mealPlanService,
         );
 
@@ -129,8 +135,9 @@ class _SwapTestDietNotifier extends DietNotifier {
   @override
   Future<List<FoodItem>> getReplacementCandidates(MealFood currentFood) async {
     return [
-      food_data.allFoods.firstWhere((food) => food.name == 'Daal (lentils)'),
-      food_data.allFoods.firstWhere((food) => food.name == 'Grilled Chicken'),
+      _catalogFoods.firstWhere((food) => food.name == 'Lentils, cooked'),
+      _catalogFoods.firstWhere(
+          (food) => food.name == 'Chicken breast, roasted, skinless'),
     ];
   }
 }
@@ -149,13 +156,13 @@ UserProfile _profile({String region = 'global', String dietType = 'non-veg'}) {
 }
 
 FoodItem _foodByName(String name) {
-  return food_data.allFoods.firstWhere((food) => food.name == name);
+  return _catalogFoods.firstWhere((food) => food.name == name);
 }
 
 void main() {
   test('meal planner produces varied meal slots', () async {
-    final planner = MealPlanner(
-        _FakeFoodDatabaseService(List<FoodItem>.of(food_data.allFoods)));
+    final planner =
+        MealPlanner(_FakeFoodDatabaseService(List<FoodItem>.of(_catalogFoods)));
 
     final plan = await planner.generatePlan(_profile(region: 'south_asian'));
 
@@ -173,8 +180,8 @@ void main() {
   });
 
   test('meal planner respects vegetarian profile', () async {
-    final planner = MealPlanner(
-        _FakeFoodDatabaseService(List<FoodItem>.of(food_data.allFoods)));
+    final planner =
+        MealPlanner(_FakeFoodDatabaseService(List<FoodItem>.of(_catalogFoods)));
 
     final plan = await planner
         .generatePlan(_profile(region: 'south_asian', dietType: 'veg'));
@@ -240,7 +247,7 @@ void main() {
     final notifier = _SwapTestDietNotifier(storage);
     final initialMeal = Meal(
       name: 'Breakfast',
-      foods: [MealFood(item: _foodByName('Egg (boiled)'), grams: 100)],
+      foods: [MealFood(item: _foodByName('Egg, whole, raw'), grams: 100)],
     );
 
     notifier.state = DietState(
@@ -252,10 +259,10 @@ void main() {
     await notifier.replaceMealFood(
       mealIndex: 0,
       foodIndex: 0,
-      replacement: _foodByName('Daal (lentils)'),
+      replacement: _foodByName('Lentils, cooked'),
     );
 
-    expect(notifier.state.plan!.first.foods.first.item.name, 'Daal (lentils)');
+    expect(notifier.state.plan!.first.foods.first.item.name, 'Lentils, cooked');
     expect(notifier.state.plan!.first.totalCalories, initialMeal.totalCalories);
     expect(notifier.state.plan!.first.foods.first.grams, isNot(100));
     expect(storage.storedPlan, isNotNull);
@@ -265,7 +272,7 @@ void main() {
 
     expect(restartedNotifier.state.plan, isNotNull);
     expect(restartedNotifier.state.plan!.first.foods.first.item.name,
-        'Daal (lentils)');
+        'Lentils, cooked');
     expect(restartedNotifier.state.plan!.first.totalCalories,
         notifier.state.plan!.first.totalCalories);
   });

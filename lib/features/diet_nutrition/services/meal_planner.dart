@@ -2,14 +2,19 @@ import '../models/food_item.dart';
 import '../models/food_type.dart';
 import '../models/meal.dart';
 import '../models/user_profile.dart';
+import 'meal_combination_service.dart';
 import 'nutrition_calculator.dart';
 import 'food_database_service.dart';
 import '../utils/food_filter.dart';
 
 class MealPlanner {
   final FoodDatabaseService _foodDb;
+  final MealCombinationService _mealCombinationService;
 
-  MealPlanner(this._foodDb);
+  MealPlanner(
+    this._foodDb, {
+    MealCombinationService? mealCombinationService,
+  }) : _mealCombinationService = mealCombinationService ?? MealCombinationService();
 
   /// Meal split ratios
   static const Map<String, double> _mealSplit = {
@@ -20,17 +25,32 @@ class MealPlanner {
   };
 
   Future<List<Meal>> generatePlan(UserProfile user) async {
+    final foods = await _foodDb.allFoods();
+    final foodsById = {for (final food in foods) food.id: food};
+    final mealTypes = _mealSplit.keys.toList();
+    final mealNames = _mealSplit.keys.toList();
     final bmr = NutritionCalculator.calculateBMR(user);
     final tdee = NutritionCalculator.calculateTDEE(bmr, user.activityLevel);
     final target = NutritionCalculator.adjustCalories(tdee, user.goal);
-    final foods = await _foodDb.allFoods();
-    final mealNames = _mealSplit.keys.toList();
 
     final plan = <Meal>[];
-    for (var mealIndex = 0; mealIndex < mealNames.length; mealIndex++) {
+    for (var mealIndex = 0; mealIndex < mealTypes.length; mealIndex++) {
+      final mealType = mealTypes[mealIndex];
+      final mealCal = (target * _mealSplit.values.elementAt(mealIndex)).round();
+      final combinations = await _mealCombinationService.query(
+        mealType: mealType,
+        region: user.region,
+        dietType: user.dietType,
+        foodsById: foodsById,
+        targetCalories: mealCal.toDouble(),
+      );
+
+      if (combinations.isNotEmpty) {
+        plan.add(combinations.first.toMeal(foodsById));
+        continue;
+      }
+
       final mealName = mealNames[mealIndex];
-      final entry = _mealSplit.entries.elementAt(mealIndex);
-      final mealCal = (target * entry.value).round();
       final mealMacros =
           NutritionCalculator.macrosFromCalories(mealCal.toDouble());
 
@@ -66,13 +86,16 @@ class MealPlanner {
       final carbGrams = ((carbCal / carb.caloriesPer100g) * 100).round();
       final fatGrams = ((fatCal / fat.caloriesPer100g) * 100).round();
 
-      final mealFoods = [
-        MealFood(item: protein, grams: proteinGrams),
-        MealFood(item: carb, grams: carbGrams),
-        MealFood(item: fat, grams: fatGrams),
-      ];
-
-      plan.add(Meal(name: mealName, foods: mealFoods));
+      plan.add(
+        Meal(
+          name: mealName,
+          foods: [
+            MealFood(item: protein, grams: proteinGrams),
+            MealFood(item: carb, grams: carbGrams),
+            MealFood(item: fat, grams: fatGrams),
+          ],
+        ),
+      );
     }
 
     return plan;

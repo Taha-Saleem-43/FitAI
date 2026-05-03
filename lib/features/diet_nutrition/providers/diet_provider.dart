@@ -4,6 +4,7 @@ import '../models/food_type.dart';
 import '../models/meal.dart';
 import '../models/user_profile.dart';
 import '../services/user_profile_service.dart';
+import '../services/food_catalog_service.dart';
 import '../services/food_database_service.dart';
 import '../services/meal_plan_service.dart';
 import '../services/meal_planner.dart';
@@ -185,6 +186,6 @@ class DietNotifier extends StateNotifier<DietState> {
 
 final dietProvider = StateNotifierProvider<DietNotifier, DietState>((ref) {
   final profileService = UserProfileService();
-  final foodDb = FoodDatabaseService();
+  final foodDb = FoodDatabaseService(catalogService: FoodCatalogService());
   return DietNotifier(profileService, foodDb);
 });
