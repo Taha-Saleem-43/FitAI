@@ -11,6 +11,7 @@ import '../analysers/squat_analyser.dart';
 import '../analysers/lunge_analyser.dart';
 import '../analysers/plank_analyser.dart';
 import '../utils/skeleton_bounding_box.dart';
+import '../utils/landmark_validator.dart';
 
 /// The wiring layer — connects CameraService, PoseDetectorService,
 /// and SquatAnalyser into a single Riverpod state stream.
@@ -148,6 +149,9 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       }
 
       if (mounted) {
+        // Clear the stable box so it doesn't linger as a ghost when the
+        // person leaves the frame.
+        _lastStableBoundingBox = null;
         state = state.copyWith(
           personDetected: false,
           landmarkCount: 0,
@@ -166,6 +170,30 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       return;
     }
     _consecutiveMisses = 0;
+
+    // ── Human-detection gate ──────────────────────────────────────────
+    // Reject frames where ML Kit returned landmarks for a non-human object
+    // (furniture, TV screen, poster, etc.).
+    final landmarkMap = {for (final l in landmarks) l.type: l};
+    if (!LandmarkValidator.isConfidentHumanDetection(landmarkMap) ||
+        !LandmarkValidator.hasHumanProportions(landmarkMap)) {
+      if (mounted) {
+        _lastStableBoundingBox = null;
+        state = state.copyWith(
+          personDetected: false,
+          landmarkCount: 0,
+          lastFrameAt: DateTime.now(),
+          skeletonBoundingBox: null,
+          poseLandmarks: const [],
+          result: AnalysisResult.invalid(
+            repCount: _analyser.repCount,
+            reason: 'No person detected. Step into the guide box.',
+          ),
+        );
+      }
+      return;
+    }
+
     final rawBox = _useSkeletonBoundingBox
         ? SkeletonBoundingBoxCalculator.fromLandmarks(
             landmarks: landmarks,

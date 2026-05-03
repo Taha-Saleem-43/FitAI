@@ -84,8 +84,10 @@ class SquatAnalyser extends BaseAnalyser {
     currentFormScore = (100 - mistakes.length * 10).clamp(0, 100);
 
     // ── Step 7: Update rep state machine ──────────────────────────
+    // Allow updates when the person is moving OR when already mid-movement
+    // (prevents the FSM freezing during a slow hold at the bottom).
     bool repCompleted = false;
-    if (isMoving) {
+    if (isMoving || _stateMachine.isInMovement) {
       repCompleted = _stateMachine.update(avgKneeAngle);
       if (repCompleted) {
         recordRepScore(currentFormScore);

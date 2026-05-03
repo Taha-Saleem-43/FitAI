@@ -111,3 +111,23 @@ class PlankThresholds {
   /// One hold milestone every N seconds.
   static const int holdMilestoneSeconds = 10;
 }
+
+/// Thresholds governing the person-detection and stability pipeline.
+/// Tuning these controls how aggressively the app filters out non-human
+/// detections and smooths per-frame jitter.
+class DetectionThresholds {
+  /// Minimum number of landmarks that must exceed [highConfidenceThreshold]
+  /// before the frame is accepted as a real human detection.
+  static const int minHighConfidenceLandmarks = 8;
+
+  /// Per-landmark likelihood required to count toward the human-presence gate.
+  static const double highConfidenceThreshold = 0.50;
+
+  /// Frames the joint must remain at the bottom position before the ascending
+  /// transition is allowed. Prevents bouncy partial-reps from being counted.
+  static const int minBottomHoldFrames = 3;
+
+  /// Number of recent raw angles to average before feeding the rep state
+  /// machine. Smooths single-frame ML Kit jitter without adding visible lag.
+  static const int angleBufferSize = 5;
+}

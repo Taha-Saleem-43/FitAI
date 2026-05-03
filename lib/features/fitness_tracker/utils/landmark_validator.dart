@@ -1,6 +1,7 @@
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import '../../../core/constants/exercise_thresholds.dart';
 
+
 /// Gatekeeper for the pipeline.
 /// Every camera frame passes through here first.
 /// Bad frames are dropped before any angle calculation runs.
@@ -138,6 +139,62 @@ class LandmarkValidator {
             rightShoulder.likelihood >= SquatThresholds.landmarkMinConfidence);
 
     if (!hasReliableShoulder) return false;
+
+    return true;
+  }
+
+  /// Returns true if enough landmarks have high confidence to confirm a real
+  /// human is in the frame — not a chair, poster, or TV screen.
+  static bool isConfidentHumanDetection(
+    Map<PoseLandmarkType, PoseLandmark> landmarks,
+  ) {
+    var count = 0;
+    for (final lm in landmarks.values) {
+      if (lm.likelihood >= DetectionThresholds.highConfidenceThreshold) count++;
+    }
+    return count >= DetectionThresholds.minHighConfidenceLandmarks;
+  }
+
+  /// Validates that detected landmarks form a plausible human body shape.
+  /// Rejects objects where shoulder/hip proportions or torso/leg ratios are
+  /// anatomically impossible.
+  static bool hasHumanProportions(
+    Map<PoseLandmarkType, PoseLandmark> landmarks,
+  ) {
+    final ls = landmarks[PoseLandmarkType.leftShoulder];
+    final rs = landmarks[PoseLandmarkType.rightShoulder];
+    final lh = landmarks[PoseLandmarkType.leftHip];
+    final rh = landmarks[PoseLandmarkType.rightHip];
+    final lk = landmarks[PoseLandmarkType.leftKnee];
+    final rk = landmarks[PoseLandmarkType.rightKnee];
+
+    if (ls == null || rs == null || lh == null || rh == null ||
+        lk == null || rk == null) return false;
+
+    final shoulderWidth = (ls.x - rs.x).abs();
+    final hipWidth = (lh.x - rh.x).abs();
+
+    // Require some lateral spread — flat projections have near-zero width
+    if (shoulderWidth < 8 || hipWidth < 5) return false;
+
+    // Shoulder-to-hip ratio must be within a plausible human range
+    final ratio = shoulderWidth / hipWidth;
+    if (ratio < 0.4 || ratio > 3.0) return false;
+
+    final shoulderY = (ls.y + rs.y) / 2;
+    final hipY = (lh.y + rh.y) / 2;
+    final kneeY = (lk.y + rk.y) / 2;
+
+    // Shoulders must sit above hips with a meaningful gap
+    final torsoHeight = hipY - shoulderY;
+    if (torsoHeight < 10) return false;
+
+    // Torso height should be in a reasonable ratio to upper-leg length
+    final upperLegHeight = kneeY - hipY;
+    if (upperLegHeight > 5) {
+      final torsoLegRatio = torsoHeight / upperLegHeight;
+      if (torsoLegRatio < 0.4 || torsoLegRatio > 2.5) return false;
+    }
 
     return true;
   }

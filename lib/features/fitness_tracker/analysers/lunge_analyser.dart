@@ -77,7 +77,7 @@ class LungeAnalyser extends BaseAnalyser {
     currentFormScore = (100 - mistakes.length * 10).clamp(0, 100);
 
     var repCompleted = false;
-    if (isMoving) {
+    if (isMoving || _stateMachine.isInMovement) {
       repCompleted = _stateMachine.update(leadKneeAngle);
       if (repCompleted) {
         recordRepScore(currentFormScore);

@@ -80,7 +80,7 @@ class PushupAnalyser extends BaseAnalyser {
     currentFormScore = (100 - mistakes.length * 10).clamp(0, 100);
 
     var repCompleted = false;
-    if (isMoving && isCountReady) {
+    if ((isMoving || _stateMachine.isInMovement) && isCountReady) {
       repCompleted = _stateMachine.update(avgElbowAngle);
       if (repCompleted) {
         recordRepScore(currentFormScore);
