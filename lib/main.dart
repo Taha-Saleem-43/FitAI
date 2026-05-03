@@ -37,6 +37,7 @@ class FitAiApp extends ConsumerWidget {
     final authState = ref.watch(authStateProvider);
     final authUser = authState.asData?.value;
     final isAuthLoading = authState.isLoading;
+    final isProfileComplete = authUser?.fullName != null;
 
     final router = GoRouter(
       routes: [
