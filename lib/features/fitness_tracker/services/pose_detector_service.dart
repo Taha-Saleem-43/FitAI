@@ -99,7 +99,10 @@ class PoseDetectorService {
 
       _lastPresenceScore = bestScore;
 
-      if (bestLandmarks == null || bestScore < 0.35) return [];
+      // Permissive per-frame gate so brief motion-blur dips don't drop the
+      // skeleton from the screen. The tracker's smoothed-score hysteresis
+      // is responsible for rejecting sustained ghost detections.
+      if (bestLandmarks == null || bestScore < 0.18) return [];
       return bestLandmarks;
     } catch (_) {
       _lastPresenceScore = 0.0;

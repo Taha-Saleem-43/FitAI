@@ -105,7 +105,8 @@ class LungeAnalyser extends BaseAnalyser {
 
     var repCompleted = false;
     if (isMoving) {
-      repCompleted = _stateMachine.update(smoothedLead);
+      // Raw lead-knee angle so EMA lag doesn't prevent reps from counting.
+      repCompleted = _stateMachine.update(rawLead);
       if (repCompleted) recordRepScore(currentFormScore);
     }
 

@@ -102,9 +102,13 @@ class SquatAnalyser extends BaseAnalyser {
     currentFormScore = scoreFromMistakes(mistakes);
 
     // ── Step 6: Rep state machine ─────────────────────────────────
+    // Feed the RAW averaged angle to the state machine so EMA lag doesn't
+    // prevent the actual peak/trough from crossing the threshold during
+    // realistic-paced reps. Hysteresis + dwell + excursion in the state
+    // machine still absorb the small per-frame jitter.
     bool repCompleted = false;
     if (isMoving) {
-      repCompleted = _stateMachine.update(smoothedKnee);
+      repCompleted = _stateMachine.update(rawKneeAngle);
       if (repCompleted) recordRepScore(currentFormScore);
     }
 

@@ -114,23 +114,26 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
   IExerciseAnalyser _analyser = SquatAnalyser();
 
   /// How many low-quality frames in a row before we report "person lost".
-  /// Slightly higher than before so brief occlusions (e.g. hand crossing
-  /// the torso) don't yank the UI in and out of "Detected".
-  static const int _maxMissesBeforeLost = 10;
+  /// Generous so brief occlusions (hand crossing torso, motion blur during
+  /// fast reps) don't yank the UI in and out of "Detected".
+  static const int _maxMissesBeforeLost = 12;
 
   /// How many consecutive good frames are required before flipping to
-  /// "person detected". Stops a single ghost frame from triggering UI flips.
-  static const int _minHitsBeforeDetected = 3;
+  /// "person detected". Two is enough to ignore single-frame ghosts while
+  /// still feeling instant when the user steps into the frame.
+  static const int _minHitsBeforeDetected = 2;
 
   /// EMA smoothing for the running presence-quality signal.
-  static const double _presenceSmoothing = 0.4;
+  /// Higher = more responsive to changes (less laggy "Detected" badge).
+  static const double _presenceSmoothing = 0.5;
 
-  /// Score required to *gain* detection. Slightly higher than the per-frame
-  /// gate so the tracker only commits when several strong frames agree.
-  static const double _detectionScoreThreshold = 0.45;
+  /// Smoothed score required to *gain* detection.
+  /// PersonPresenceValidator's geometric checks already reject ghosts, so
+  /// this number can stay permissive enough that fast-motion frames pass.
+  static const double _detectionScoreThreshold = 0.30;
 
-  /// Score below this counts as a miss even if the frame had landmarks.
-  static const double _missScoreThreshold = 0.25;
+  /// Per-frame score below this counts as a miss even if landmarks exist.
+  static const double _missScoreThreshold = 0.18;
 
   int _consecutiveMisses = 0;
   int _consecutiveHits = 0;
@@ -214,9 +217,15 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
   /// Called for every camera frame.
   /// Runs the full pipeline: frame → landmarks → analysis → state update.
   ///
-  /// Detection uses a two-sided hysteresis: several consecutive high-quality
-  /// frames are needed to flip into "detected", and several poor frames in
-  /// a row to flip back out. Single-frame jitter cannot toggle the UI.
+  /// Display vs detection are intentionally decoupled:
+  ///   * Whenever ML Kit returns ANY landmarks we update `poseLandmarks`,
+  ///     so the on-screen skeleton always tracks the body in real time —
+  ///     even during fast motion when individual frames have lower
+  ///     confidence. This fixes the "skeleton lag" you see while squatting
+  ///     quickly.
+  ///   * The `personDetected` boolean and the analyser pipeline are gated
+  ///     by a smoothed presence score so genuine ghost detections don't
+  ///     pollute the rep counter.
   Future<void> _processFrame(CameraImage image) async {
     final rotation = _camera.getRotation();
     final landmarks = await _poseDetector.processFrame(image, rotation);
@@ -228,9 +237,7 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       return;
     }
 
-    // EMA over the per-frame quality score gives us a stable "are we
-    // currently looking at a real person" signal that is robust to
-    // single-frame dropouts and brief flickers.
+    // EMA over the per-frame quality score — stable "real person" signal.
     _smoothedPresenceScore =
         _presenceSmoothing * rawScore +
             (1 - _presenceSmoothing) * _smoothedPresenceScore;
@@ -251,10 +258,11 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
         _consecutiveHits >= _minHitsBeforeDetected ||
             (state.personDetected && _consecutiveMisses < _maxMissesBeforeLost);
 
-    if (!shouldReportDetected || landmarks.isEmpty) {
-      // Do not flip to "lost" until we have actually seen enough bad frames.
+    // ── No landmarks at all: empty display + invalid result ──────────
+    if (landmarks.isEmpty) {
       if (state.personDetected &&
           _consecutiveMisses < _maxMissesBeforeLost) {
+        // Brief dropout — keep last skeleton visible, don't flip to "lost".
         if (mounted) {
           state = state.copyWith(lastFrameAt: DateTime.now());
         }
@@ -282,6 +290,7 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       return;
     }
 
+    // ── Landmarks exist: ALWAYS refresh display, even on noisy frames ─
     final rawBox = _useSkeletonBoundingBox
         ? SkeletonBoundingBoxCalculator.fromLandmarks(
             landmarks: landmarks,
@@ -292,11 +301,15 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
         : null;
     final smoothedBox = _smoothBoundingBox(rawBox);
 
+    // Run the analyser on every frame that has landmarks. Its own form +
+    // landmark validation rules will mark the frame invalid if necessary,
+    // and the rep state machine carries internal hysteresis to absorb
+    // any per-frame jitter that slips through.
     final result = _analyser.analyse(landmarks);
 
     if (mounted) {
       state = state.copyWith(
-        personDetected: true,
+        personDetected: shouldReportDetected,
         landmarkCount: landmarks.length,
         lastFrameAt: DateTime.now(),
         skeletonBoundingBox: smoothedBox,

@@ -104,7 +104,9 @@ class PushupAnalyser extends BaseAnalyser {
 
     var repCompleted = false;
     if (isMoving && isCountReady) {
-      repCompleted = _stateMachine.update(smoothedElbow);
+      // Raw average — EMA-smoothed elbow lags too much for fast push-ups
+      // and the state machine has its own dwell + excursion guards.
+      repCompleted = _stateMachine.update(rawElbow);
       if (repCompleted) recordRepScore(currentFormScore);
     }
 

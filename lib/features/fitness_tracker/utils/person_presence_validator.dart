@@ -66,14 +66,15 @@ class PersonPresenceValidator {
   ];
 
   /// Hard floor for landmarks to be counted toward "high-confidence" total.
-  static const double _highConfidenceFloor = 0.55;
+  /// Permissive enough that motion-blur frames during fast reps still count.
+  static const double _highConfidenceFloor = 0.40;
 
   /// Required average likelihood across the core (torso + lower body) joints.
-  static const double _coreAverageLikelihoodFloor = 0.55;
+  static const double _coreAverageLikelihoodFloor = 0.40;
 
   /// Required fraction of all tracked landmarks with confidence above the
   /// floor. Anything lower usually corresponds to a junk skeleton.
-  static const double _minHighConfidenceFraction = 0.55;
+  static const double _minHighConfidenceFraction = 0.45;
 
   /// Returns a quality score in [0..1]. 1.0 = strong real-person pose.
   /// 0.0 = pose missing, low confidence, or geometrically implausible.
@@ -185,6 +186,6 @@ class PersonPresenceValidator {
       frameWidth: frameWidth,
       frameHeight: frameHeight,
     );
-    return score >= 0.35;
+    return score >= 0.20;
   }
 }
