@@ -71,7 +71,8 @@ class FitAiApp extends ConsumerWidget {
       ],
       redirect: (context, state) {
         final isLoggedIn = authUser != null;
-        final isAuthRoute = state.matchedLocation == '/login' || state.matchedLocation == '/signup';
+        final isProfileComplete = authUser?.fullName != null;
+        final isAuthRoute = state.matchedLocation == '/login' || state.matchedLocation == '/signup' || state.matchedLocation == '/profile-setup';
         final isSplashRoute = state.matchedLocation == '/splash';
 
         if (isAuthLoading) {
@@ -82,22 +83,20 @@ class FitAiApp extends ConsumerWidget {
           return '/login';
         }
 
+        if (!isLoggedIn && isSplashRoute) {
+          return '/login';
+        }
+
         if (isLoggedIn && !isProfileComplete) {
           return state.matchedLocation == '/profile-setup'
               ? null
               : '/profile-setup';
         }
 
-        if (!isLoggedIn && isSplashRoute) {
-          return '/login';
-        }
-        if (isLoggedIn && isProfileComplete && isAuthRoute) {
+        if (isLoggedIn && isProfileComplete && (isAuthRoute || isSplashRoute)) {
           return '/';
         }
 
-        if (isLoggedIn && isSplashRoute) {
-          return '/';
-        }
         return null;
       },
     );
