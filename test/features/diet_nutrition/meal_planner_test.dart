@@ -14,6 +14,8 @@ import 'package:fitai/features/diet_nutrition/services/food_database_service.dar
 import 'package:fitai/features/diet_nutrition/services/meal_plan_service.dart';
 import 'package:fitai/features/diet_nutrition/services/meal_planner.dart';
 import 'package:fitai/features/diet_nutrition/services/user_profile_service.dart';
+import 'package:fitai/features/auth/models/user.dart';
+import 'package:fitai/features/diet_nutrition/utils/profile_mapper.dart';
 
 final List<FoodItem> _catalogFoods = FoodCatalogService.parseFoodsFromJson(
   File('lib/features/diet_nutrition/data/fitai_food_database.json')
@@ -158,6 +160,33 @@ FoodItem _foodByName(String name) {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('buildDietProfileFromUser maps auth profile values', () {
+    final user = AppUser(
+      uid: 'user-1',
+      email: 'user@example.com',
+      fullName: 'Test User',
+      age: 28,
+      gender: 'Male',
+      weight: 72,
+      height: 175,
+      goal: 'Maintain',
+    );
+
+    final profile = buildDietProfileFromUser(user);
+
+    expect(profile, isNotNull);
+    expect(profile!.age, 28);
+    expect(profile.gender, 'Male');
+    expect(profile.heightCm, 175);
+    expect(profile.weightKg, 72);
+    expect(profile.activityLevel, 'moderate');
+    expect(profile.goal, 'Maintain');
+    expect(profile.region, 'global');
+    expect(profile.dietType, 'non-veg');
+  });
+
   test('meal planner produces varied meal slots', () async {
     final planner =
         MealPlanner(_FakeFoodDatabaseService(List<FoodItem>.of(_catalogFoods)));

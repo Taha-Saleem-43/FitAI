@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fitai/features/auth/providers/auth_provider.dart';
 import '../models/food_item.dart';
 import '../models/food_type.dart';
 import '../models/meal.dart';
@@ -9,6 +10,7 @@ import '../services/food_database_service.dart';
 import '../services/meal_plan_service.dart';
 import '../services/meal_planner.dart';
 import '../utils/food_filter.dart';
+import '../utils/profile_mapper.dart';
 
 class DietState {
   final UserProfile? profile;
@@ -36,6 +38,7 @@ class DietNotifier extends StateNotifier<DietState> {
   final UserProfileService _profileService;
   final FoodDatabaseService _foodDb;
   final MealPlanService _mealPlanService;
+  final UserProfile? _seedProfile;
   late final MealPlanner _planner;
   late final Future<void> _initFuture;
 
@@ -43,7 +46,9 @@ class DietNotifier extends StateNotifier<DietState> {
     this._profileService,
     this._foodDb, {
     MealPlanService? mealPlanService,
+    UserProfile? seedProfile,
   })  : _mealPlanService = mealPlanService ?? MealPlanService(),
+        _seedProfile = seedProfile,
         super(DietState(isLoading: true)) {
     _planner = MealPlanner(_foodDb);
     _initFuture = _init();
@@ -52,7 +57,15 @@ class DietNotifier extends StateNotifier<DietState> {
   Future<void> _init() async {
     try {
       await _foodDb.seedInitialData();
-      final profile = await _profileService.loadProfile();
+      final storedProfile = await _profileService.loadProfile();
+      final profile = _seedProfile ?? storedProfile;
+      if (_seedProfile != null) {
+        try {
+          await _profileService.saveProfile(_seedProfile!);
+        } catch (_) {
+          // Keep the in-memory profile available even if persistence fails.
+        }
+      }
       final savedPlan = await _mealPlanService.loadPlan();
       state = state.copyWith(
         profile: profile,
@@ -86,7 +99,7 @@ class DietNotifier extends StateNotifier<DietState> {
 
   Future<void> saveProfile(UserProfile profile) async {
     await _profileService.saveProfile(profile);
-    state = state.copyWith(profile: profile);
+    state = state.copyWith(profile: profile, error: null);
   }
 
   Future<List<FoodItem>> getReplacementCandidates(MealFood currentFood) async {
@@ -185,7 +198,14 @@ class DietNotifier extends StateNotifier<DietState> {
 }
 
 final dietProvider = StateNotifierProvider<DietNotifier, DietState>((ref) {
-  final profileService = UserProfileService();
+  final authUser = ref.watch(authProvider);
+  final profileService = UserProfileService(userId: authUser?.uid);
   final foodDb = FoodDatabaseService(catalogService: FoodCatalogService());
-  return DietNotifier(profileService, foodDb);
+  final seedProfile =
+      authUser == null ? null : buildDietProfileFromUser(authUser);
+  return DietNotifier(
+    profileService,
+    foodDb,
+    seedProfile: seedProfile,
+  );
 });

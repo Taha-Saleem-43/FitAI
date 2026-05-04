@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:fitai/features/auth/models/user.dart';
 import 'package:fitai/features/auth/providers/auth_provider.dart';
+import 'package:fitai/features/diet_nutrition/providers/diet_provider.dart';
+import 'package:fitai/features/diet_nutrition/utils/profile_mapper.dart';
 
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
@@ -28,8 +30,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final user = ref.read(authProvider);
     _fullNameController = TextEditingController(text: user?.fullName ?? '');
     _ageController = TextEditingController(text: user?.age?.toString() ?? '');
-    _weightController = TextEditingController(text: user?.weight?.toString() ?? '');
-    _heightController = TextEditingController(text: user?.height?.toString() ?? '');
+    _weightController =
+        TextEditingController(text: user?.weight?.toString() ?? '');
+    _heightController =
+        TextEditingController(text: user?.height?.toString() ?? '');
     _gender = user?.gender;
     _goal = user?.goal;
   }
@@ -77,18 +81,41 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       goal: _goal,
     );
 
-    final error = await ref.read(authProvider.notifier).saveProfile(updatedUser);
-    setState(() => _isSaving = false);
+    final error =
+        await ref.read(authProvider.notifier).saveProfile(updatedUser);
 
     if (!mounted) return;
 
     if (error == null) {
+      final dietProfile = buildDietProfileFromUser(updatedUser);
+      if (dietProfile == null) {
+        setState(() {
+          _isSaving = false;
+          _errorMessage = 'Unable to build a diet profile from your details.';
+        });
+        return;
+      }
+
+      try {
+        await ref.read(dietProvider.notifier).saveProfile(dietProfile);
+      } catch (e) {
+        setState(() {
+          _isSaving = false;
+          _errorMessage = e.toString();
+        });
+        return;
+      }
+
+      setState(() => _isSaving = false);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Profile updated successfully!')),
       );
       context.pop();
     } else {
-      setState(() => _errorMessage = error);
+      setState(() {
+        _isSaving = false;
+        _errorMessage = error;
+      });
     }
   }
 
@@ -112,8 +139,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             Text(
               'Personal Information',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+                    fontWeight: FontWeight.bold,
+                  ),
             ),
             const SizedBox(height: 20),
 
@@ -202,8 +229,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             Text(
               'Body Metrics',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+                    fontWeight: FontWeight.bold,
+                  ),
             ),
             const SizedBox(height: 20),
 
@@ -263,8 +290,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             Text(
               'Fitness Goal',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+                    fontWeight: FontWeight.bold,
+                  ),
             ),
             const SizedBox(height: 20),
 
@@ -290,10 +317,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 ),
               ),
               items: const [
-                DropdownMenuItem(value: 'Lose weight', child: Text('Lose weight')),
-                DropdownMenuItem(value: 'Build muscle', child: Text('Build muscle')),
-                DropdownMenuItem(value: 'Improve mobility', child: Text('Improve mobility')),
-                DropdownMenuItem(value: 'Increase endurance', child: Text('Increase endurance')),
+                DropdownMenuItem(
+                    value: 'Lose weight', child: Text('Lose weight')),
+                DropdownMenuItem(
+                    value: 'Build muscle', child: Text('Build muscle')),
+                DropdownMenuItem(
+                    value: 'Improve mobility', child: Text('Improve mobility')),
+                DropdownMenuItem(
+                    value: 'Increase endurance',
+                    child: Text('Increase endurance')),
               ],
               onChanged: (value) => setState(() => _goal = value),
             ),
@@ -310,7 +342,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.error_outline, color: Colors.red, size: 20),
+                    const Icon(Icons.error_outline,
+                        color: Colors.red, size: 20),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
@@ -321,8 +354,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   ],
                 ),
               ),
-            if (_errorMessage != null)
-              const SizedBox(height: 24),
+            if (_errorMessage != null) const SizedBox(height: 24),
 
             // Save Button
             SizedBox(

@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:fitai/features/auth/models/user.dart';
 import 'package:fitai/features/auth/providers/auth_provider.dart';
+import 'package:fitai/features/diet_nutrition/providers/diet_provider.dart';
+import 'package:fitai/features/diet_nutrition/utils/profile_mapper.dart';
 
 class ProfileSetupScreen extends ConsumerStatefulWidget {
   const ProfileSetupScreen({super.key});
@@ -48,7 +50,12 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     final weight = double.tryParse(_weightController.text.trim());
     final height = double.tryParse(_heightController.text.trim());
 
-    if (_fullNameController.text.trim().isEmpty || age == null || _gender == null || weight == null || height == null || _goal == null) {
+    if (_fullNameController.text.trim().isEmpty ||
+        age == null ||
+        _gender == null ||
+        weight == null ||
+        height == null ||
+        _goal == null) {
       setState(() => _errorMessage = 'Please complete all fields.');
       return;
     }
@@ -70,13 +77,38 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     );
 
     final error = await ref.read(authProvider.notifier).saveProfile(user);
-    setState(() => _isSaving = false);
 
     if (error == null) {
+      final dietProfile = buildDietProfileFromUser(user);
+      if (dietProfile == null) {
+        if (!mounted) return;
+        setState(() {
+          _isSaving = false;
+          _errorMessage = 'Unable to build a diet profile from your details.';
+        });
+        return;
+      }
+
+      try {
+        await ref.read(dietProvider.notifier).saveProfile(dietProfile);
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _isSaving = false;
+          _errorMessage = e.toString();
+        });
+        return;
+      }
+
       if (!mounted) return;
+      setState(() => _isSaving = false);
       context.go('/');
     } else {
-      setState(() => _errorMessage = error);
+      if (!mounted) return;
+      setState(() {
+        _isSaving = false;
+        _errorMessage = error;
+      });
     }
   }
 
@@ -89,7 +121,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Complete Your Profile'),
@@ -119,8 +151,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                     Text(
                       'Step ${_currentStep + 1} of 3',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Colors.grey[600],
-                      ),
+                            color: Colors.grey[600],
+                          ),
                     ),
                     const SizedBox(height: 8),
                     ClipRRect(
@@ -129,34 +161,35 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                         value: (_currentStep + 1) / 3,
                         minHeight: 8,
                         backgroundColor: Colors.grey[300],
-                        valueColor: AlwaysStoppedAnimation<Color>(colorScheme.primary),
+                        valueColor:
+                            AlwaysStoppedAnimation<Color>(colorScheme.primary),
                       ),
                     ),
                   ],
                 ),
               ),
-              
+
               // Step Title
               Text(
                 _getStepTitle(),
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+                      fontWeight: FontWeight.bold,
+                    ),
               ),
               const SizedBox(height: 8),
               Text(
                 _getStepDescription(),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Colors.grey[600],
-                ),
+                      color: Colors.grey[600],
+                    ),
               ),
               const SizedBox(height: 32),
-              
+
               // Content
               _buildStepContent(context, colorScheme),
-              
+
               const SizedBox(height: 24),
-              
+
               // Error Message
               if (_errorMessage != null)
                 Container(
@@ -168,7 +201,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.error_outline, color: Colors.red, size: 20),
+                      const Icon(Icons.error_outline,
+                          color: Colors.red, size: 20),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
@@ -179,9 +213,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                     ],
                   ),
                 ),
-              if (_errorMessage != null)
-                const SizedBox(height: 24),
-              
+              if (_errorMessage != null) const SizedBox(height: 24),
+
               // Buttons
               Row(
                 children: [
@@ -198,8 +231,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                         child: const Text('Back'),
                       ),
                     ),
-                  if (_currentStep > 0)
-                    const SizedBox(width: 12),
+                  if (_currentStep > 0) const SizedBox(width: 12),
                   Expanded(
                     child: _isSaving
                         ? Center(
@@ -219,7 +251,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                             ),
                             child: Text(
                               _currentStep < 2 ? 'Continue' : 'Finish',
-                              style: const TextStyle(fontWeight: FontWeight.bold),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold),
                             ),
                           ),
                   ),
@@ -231,7 +264,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       ),
     );
   }
-  
+
   String _getStepTitle() {
     switch (_currentStep) {
       case 0:
@@ -244,7 +277,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         return '';
     }
   }
-  
+
   String _getStepDescription() {
     switch (_currentStep) {
       case 0:
@@ -257,7 +290,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         return '';
     }
   }
-  
+
   Widget _buildStepContent(BuildContext context, ColorScheme colorScheme) {
     switch (_currentStep) {
       case 0:
@@ -415,9 +448,12 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           ),
           items: const [
             DropdownMenuItem(value: 'Lose weight', child: Text('Lose weight')),
-            DropdownMenuItem(value: 'Build muscle', child: Text('Build muscle')),
-            DropdownMenuItem(value: 'Improve mobility', child: Text('Improve mobility')),
-            DropdownMenuItem(value: 'Increase endurance', child: Text('Increase endurance')),
+            DropdownMenuItem(
+                value: 'Build muscle', child: Text('Build muscle')),
+            DropdownMenuItem(
+                value: 'Improve mobility', child: Text('Improve mobility')),
+            DropdownMenuItem(
+                value: 'Increase endurance', child: Text('Increase endurance')),
           ],
           onChanged: (value) => setState(() => _goal = value),
         );
