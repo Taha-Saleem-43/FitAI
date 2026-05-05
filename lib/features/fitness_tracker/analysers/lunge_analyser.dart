@@ -58,7 +58,14 @@ class LungeAnalyser extends BaseAnalyser {
     final leftKneeConfidence = meanConfidence([lHip, lKnee, lAnkle]);
     final rightKneeConfidence = meanConfidence([rHip, rKnee, rAnkle]);
 
-    final leftLead = _isLeadLeg(lKnee, rKnee, lAnkle, rAnkle);
+    final leftLead = _isLeadLeg(
+      leftKneeAngle: leftKneeAngle,
+      rightKneeAngle: rightKneeAngle,
+      leftKnee: lKnee,
+      rightKnee: rKnee,
+      leftAnkle: lAnkle,
+      rightAnkle: rAnkle,
+    );
     final leadKnee = leftLead ? lKnee : rKnee;
     final leadAnkle = leftLead ? lAnkle : rAnkle;
     final rawLeadKneeAngle = leftLead ? leftKneeAngle : rightKneeAngle;
@@ -103,7 +110,7 @@ class LungeAnalyser extends BaseAnalyser {
         (LungeThresholds.motionThreshold *
                 _tuning.motionGateMultiplier *
                 (scale / 200.0)) *
-            0.70;
+        0.80;
     final isMoving = checkMotion(
       signalKey: 'lunge.hipY',
       currentY: avgHipY,
@@ -145,12 +152,20 @@ class LungeAnalyser extends BaseAnalyser {
     );
   }
 
-  bool _isLeadLeg(
-    PoseLandmark leftKnee,
-    PoseLandmark rightKnee,
-    PoseLandmark leftAnkle,
-    PoseLandmark rightAnkle,
-  ) {
+  bool _isLeadLeg({
+    required double leftKneeAngle,
+    required double rightKneeAngle,
+    required PoseLandmark leftKnee,
+    required PoseLandmark rightKnee,
+    required PoseLandmark leftAnkle,
+    required PoseLandmark rightAnkle,
+  }) {
+    final angleDelta =
+        (leftKneeAngle - rightKneeAngle).abs();
+    if (angleDelta >= LungeThresholds.leadLegAngleDelta) {
+      return leftKneeAngle < rightKneeAngle;
+    }
+
     final leftForward = (leftKnee.x + leftAnkle.x) / 2;
     final rightForward = (rightKnee.x + rightAnkle.x) / 2;
     return leftForward < rightForward;

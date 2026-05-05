@@ -215,14 +215,21 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     // Coarse pipeline-level gate: prevents random objects from flipping
     // detection to "true". Require N consecutive plausible frames.
     final map = {for (final l in landmarks) l.type: l};
-    final likelyHuman = LandmarkValidator.isLikelyHumanPose(
-      map,
-      frameWidth: orientedFrameWidth,
-      frameHeight: orientedFrameHeight,
-      minConfidence: effectiveMinConfidence.clamp(0.25, 0.60),
-      minWidthFraction: _humanMinWidthFraction,
-      minHeightFraction: _humanMinHeightFraction,
-    );
+    final likelyHuman = _analyser is PushupAnalyser
+        ? LandmarkValidator.isPushupPoseLikelyHuman(
+            map,
+            frameWidth: orientedFrameWidth,
+            frameHeight: orientedFrameHeight,
+            minConfidence: effectiveMinConfidence.clamp(0.25, 0.60),
+          )
+        : LandmarkValidator.isLikelyHumanPose(
+            map,
+            frameWidth: orientedFrameWidth,
+            frameHeight: orientedFrameHeight,
+            minConfidence: effectiveMinConfidence.clamp(0.25, 0.60),
+            minWidthFraction: _humanMinWidthFraction,
+            minHeightFraction: _humanMinHeightFraction,
+          );
 
     if (!likelyHuman) {
       _consecutiveHits = 0;

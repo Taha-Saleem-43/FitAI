@@ -90,35 +90,6 @@ class _MemoryMealPlanService extends MealPlanService {
   }
 }
 
-class _RecordingDietNotifier extends DietNotifier {
-  _RecordingDietNotifier(this.events)
-      : super(
-          _FakeUserProfileService(),
-          _FakeFoodDatabaseService(List<FoodItem>.of(_catalogFoods)),
-          mealPlanService: _MemoryMealPlanService(),
-        );
-
-  final List<String> events;
-  UserProfile? profileSeenDuringGenerate;
-
-  @override
-  Future<void> saveProfile(UserProfile profile) async {
-    events.add('save:start');
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-    events.add('save:end');
-    state = state.copyWith(profile: profile);
-  }
-
-  @override
-  Future<void> generatePlan() async {
-    events.add('generate:start');
-    profileSeenDuringGenerate = state.profile;
-    events.add(profileSeenDuringGenerate == null
-        ? 'generate:null'
-        : 'generate:profile');
-  }
-}
-
 class _SwapTestDietNotifier extends DietNotifier {
   _SwapTestDietNotifier(this.mealPlanService)
       : super(

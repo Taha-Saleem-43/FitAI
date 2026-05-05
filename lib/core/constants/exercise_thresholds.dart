@@ -38,7 +38,15 @@ class PushupThresholds {
   static const double elbowUpAngle = 151.0;
 
   /// Dead zone around transitions — prevents false triggers
-  static const double hysteresis = 6.0;
+  static const double hysteresis = 7.5;
+
+  /// Extra initial drop needed before a push-up rep cycle starts.
+  /// Helps ignore tiny elbow wobble near the top position.
+  static const double startDropBuffer = 8.0;
+
+  /// Minimum elbow-angle drop required across one push-up rep.
+  /// Prevents tiny movements from being counted as a full rep.
+  static const double minRepRangeAngle = 20.0;
 
   /// Body line angle at hip below this suggests sagging/piking.
   /// Loosened to avoid false positives from camera angle and perspective distortion.
@@ -90,6 +98,10 @@ class LungeThresholds {
 
   /// Front knee should stay roughly above the ankle.
   static const double kneeToeTolerance = 36.0;
+
+  /// Minimum knee-angle difference needed to trust flexion as the lead-leg cue.
+  /// If the legs are closer than this, fall back to the old x-position rule.
+  static const double leadLegAngleDelta = 8.0;
 
   /// Torso lean warning threshold.
   static const double backStraightMinAngle = 150.0;

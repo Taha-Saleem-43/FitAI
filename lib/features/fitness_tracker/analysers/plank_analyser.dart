@@ -9,7 +9,11 @@ import 'base_analyser.dart';
 class PlankAnalyser extends BaseAnalyser {
   DateTime? _holdStartAt;
   int _lastMilestoneCount = 0;
+  int _invalidHoldFrames = 0;
+  bool? _lockedUseLeftSide;
   PlankRuntimeTuning _tuning = PlankRuntimeTuning.defaults();
+
+  static const int _holdResetGraceFrames = 2;
 
   void setTuning(PlankRuntimeTuning tuning) {
     _tuning = tuning;
@@ -21,6 +25,7 @@ class PlankAnalyser extends BaseAnalyser {
 
     if (!LandmarkValidator.isPlankFrameValid(map)) {
       _holdStartAt = null;
+      _lockedUseLeftSide = null;
       return AnalysisResult.invalid(
         repCount: repCount,
         reason: 'Keep shoulders, hips, and ankles visible in side view.',
@@ -34,8 +39,9 @@ class PlankAnalyser extends BaseAnalyser {
     final leftAnkle = map[PoseLandmarkType.leftAnkle]!;
     final rightAnkle = map[PoseLandmarkType.rightAnkle]!;
 
-    final useLeftSide = (leftShoulder.likelihood + leftHip.likelihood + leftAnkle.likelihood) >=
-        (rightShoulder.likelihood + rightHip.likelihood + rightAnkle.likelihood);
+    _lockedUseLeftSide ??= (leftShoulder.likelihood + leftHip.likelihood + leftAnkle.likelihood) >=
+      (rightShoulder.likelihood + rightHip.likelihood + rightAnkle.likelihood);
+    final useLeftSide = _lockedUseLeftSide!;
     final shoulder = useLeftSide ? leftShoulder : rightShoulder;
     final hip = useLeftSide ? leftHip : rightHip;
     final ankle = useLeftSide ? leftAnkle : rightAnkle;
@@ -67,8 +73,15 @@ class PlankAnalyser extends BaseAnalyser {
 
     final isValidHoldFrame = mistakes.isEmpty;
     if (!isValidHoldFrame) {
-      _holdStartAt = null;
-      _lastMilestoneCount = repCount;
+      _invalidHoldFrames++;
+      if (_invalidHoldFrames >= _holdResetGraceFrames) {
+        _holdStartAt = null;
+        _lastMilestoneCount = repCount;
+        _invalidHoldFrames = 0;
+        _lockedUseLeftSide = null;
+      }
+    } else {
+      _invalidHoldFrames = 0;
     }
 
     final now = DateTime.now();
@@ -106,5 +119,7 @@ class PlankAnalyser extends BaseAnalyser {
     super.reset();
     _holdStartAt = null;
     _lastMilestoneCount = 0;
+    _invalidHoldFrames = 0;
+    _lockedUseLeftSide = null;
   }
 }

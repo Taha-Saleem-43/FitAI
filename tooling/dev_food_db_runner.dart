@@ -27,18 +27,18 @@ Future<void> main() async {
           MealCombination.fromJson(Map<dynamic, dynamic>.from(entry as Map)))
       .toList();
 
-  print('Total catalog foods: ${foods.length}');
-  print('Total meal combinations: ${mealOptions.length}');
+    stdout.writeln('Total catalog foods: ${foods.length}');
+    stdout.writeln('Total meal combinations: ${mealOptions.length}');
 
   final proteins = getFoodsByType(FoodType.protein, sourceFoods: foods);
-  print('Protein foods: ${proteins.length}');
+    stdout.writeln('Protein foods: ${proteins.length}');
   for (var f in proteins) {
-    print('- ${f.name}');
+        stdout.writeln('- ${f.name}');
   }
 
   final sa = getFoodsByRegion('south_asian', sourceFoods: foods);
-  print('South Asian / global foods: ${sa.length}');
+    stdout.writeln('South Asian / global foods: ${sa.length}');
 
   final mix = getFoods(FoodType.carb, 'western', sourceFoods: foods);
-  print('Western carbs: ${mix.length}');
+    stdout.writeln('Western carbs: ${mix.length}');
 }

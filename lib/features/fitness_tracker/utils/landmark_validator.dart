@@ -136,20 +136,77 @@ class LandmarkValidator {
   static bool isPushupFrameValid(
     Map<PoseLandmarkType, PoseLandmark> landmarks,
   ) {
-    const required = [
-      PoseLandmarkType.leftShoulder,
-      PoseLandmarkType.rightShoulder,
-      PoseLandmarkType.leftElbow,
-      PoseLandmarkType.rightElbow,
-      PoseLandmarkType.leftWrist,
-      PoseLandmarkType.rightWrist,
-    ];
+    return _hasVisiblePushupArmChain(
+          landmarks,
+          PoseLandmarkType.leftShoulder,
+          PoseLandmarkType.leftElbow,
+          PoseLandmarkType.leftWrist,
+        ) ||
+        _hasVisiblePushupArmChain(
+          landmarks,
+          PoseLandmarkType.rightShoulder,
+          PoseLandmarkType.rightElbow,
+          PoseLandmarkType.rightWrist,
+        );
+  }
 
-    for (final type in required) {
-      final lm = landmarks[type];
-      if (lm == null) return false;
-      if (lm.likelihood < PushupThresholds.landmarkMinConfidence) return false;
+  /// Looser human-pose gate for push-ups.
+  ///
+  /// Front-view push-ups often hide hips/knees/ankles, so this gate focuses on
+  /// a visible arm chain plus a plausible upper-body cluster size.
+  static bool isPushupPoseLikelyHuman(
+    Map<PoseLandmarkType, PoseLandmark> landmarks, {
+    required int frameWidth,
+    required int frameHeight,
+    double minConfidence = 0.35,
+    double minWidthFraction = 0.10,
+    double minHeightFraction = 0.08,
+  }) {
+    if (frameWidth <= 0 || frameHeight <= 0) return false;
+
+    final leftChain = _visiblePushupArmChain(
+      landmarks,
+      PoseLandmarkType.leftShoulder,
+      PoseLandmarkType.leftElbow,
+      PoseLandmarkType.leftWrist,
+      minConfidence: minConfidence,
+    );
+    final rightChain = _visiblePushupArmChain(
+      landmarks,
+      PoseLandmarkType.rightShoulder,
+      PoseLandmarkType.rightElbow,
+      PoseLandmarkType.rightWrist,
+      minConfidence: minConfidence,
+    );
+
+    final chain = leftChain ?? rightChain;
+    if (chain == null) return false;
+
+    final points = <PoseLandmark>[...chain.visiblePoints];
+    final otherShoulder = chain.side == PoseLandmarkType.leftShoulder
+        ? landmarks[PoseLandmarkType.rightShoulder]
+        : landmarks[PoseLandmarkType.leftShoulder];
+    if (otherShoulder != null && otherShoulder.likelihood >= minConfidence) {
+      points.add(otherShoulder);
     }
+
+    if (points.length < 3) return false;
+
+    var minX = points.first.x;
+    var maxX = points.first.x;
+    var minY = points.first.y;
+    var maxY = points.first.y;
+    for (final p in points.skip(1)) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+
+    final w = (maxX - minX).abs();
+    final h = (maxY - minY).abs();
+    if (w < frameWidth * minWidthFraction) return false;
+    if (h < frameHeight * minHeightFraction) return false;
 
     return true;
   }
@@ -334,4 +391,53 @@ class LandmarkValidator {
     // intentionally coarse and device-agnostic.
     return centerX > 120 && centerX < 600;
   }
+
+  static bool _hasVisiblePushupArmChain(
+    Map<PoseLandmarkType, PoseLandmark> landmarks,
+    PoseLandmarkType shoulder,
+    PoseLandmarkType elbow,
+    PoseLandmarkType wrist,
+  ) {
+    return _visiblePushupArmChain(
+          landmarks,
+          shoulder,
+          elbow,
+          wrist,
+          minConfidence: PushupThresholds.landmarkMinConfidence,
+        ) !=
+        null;
+  }
+
+  static _PushupArmChain? _visiblePushupArmChain(
+    Map<PoseLandmarkType, PoseLandmark> landmarks,
+    PoseLandmarkType shoulder,
+    PoseLandmarkType elbow,
+    PoseLandmarkType wrist, {
+    required double minConfidence,
+  }) {
+    final s = landmarks[shoulder];
+    final e = landmarks[elbow];
+    final w = landmarks[wrist];
+    if (s == null || e == null || w == null) return null;
+    if (s.likelihood < minConfidence ||
+        e.likelihood < minConfidence ||
+        w.likelihood < minConfidence) {
+      return null;
+    }
+
+    return _PushupArmChain(
+      side: shoulder,
+      visiblePoints: [s, e, w],
+    );
+  }
+}
+
+class _PushupArmChain {
+  final PoseLandmarkType side;
+  final List<PoseLandmark> visiblePoints;
+
+  const _PushupArmChain({
+    required this.side,
+    required this.visiblePoints,
+  });
 }

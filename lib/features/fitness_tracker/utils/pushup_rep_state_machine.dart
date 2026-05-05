@@ -4,9 +4,15 @@ import '../../../core/constants/exercise_thresholds.dart';
 ///
 ///   plank -> descending -> bottom -> ascending -> plank = 1 rep
 class PushupRepStateMachine {
+  static const int _transitionDebounceFrames = 1;
+
   _PushupPhase _phase = _PushupPhase.plank;
   int _repCount = 0;
   bool _validBottomReached = false;
+  int _bottomConfirmFrames = 0;
+  int _topConfirmFrames = 0;
+  double _repStartAngle = 0.0;
+  double _minAngleInRep = 0.0;
 
   int get repCount => _repCount;
 
@@ -34,36 +40,70 @@ class PushupRepStateMachine {
     final down = downAngle;
     final up = upAngle;
     final h = hysteresis;
+    final startDropBuffer = PushupThresholds.startDropBuffer;
+    final minRepRangeAngle = PushupThresholds.minRepRangeAngle;
 
-    switch (_phase) {
-      case _PushupPhase.plank:
-        if (elbowAngle < (up - h)) {
-          _phase = _PushupPhase.descending;
-          _validBottomReached = false;
-        }
-
-      case _PushupPhase.descending:
-        if (elbowAngle < down) {
+    if (_phase == _PushupPhase.plank) {
+      if (elbowAngle < (up - h - startDropBuffer)) {
+        _phase = _PushupPhase.descending;
+        _validBottomReached = false;
+        _bottomConfirmFrames = 0;
+        _topConfirmFrames = 0;
+        _repStartAngle = elbowAngle;
+        _minAngleInRep = elbowAngle;
+      }
+    } else if (_phase == _PushupPhase.descending) {
+      if (elbowAngle < _minAngleInRep) {
+        _minAngleInRep = elbowAngle;
+      }
+      if (elbowAngle < down) {
+        _bottomConfirmFrames++;
+        if (_bottomConfirmFrames >= _transitionDebounceFrames) {
           _validBottomReached = true;
           _phase = _PushupPhase.bottom;
-        } else if (elbowAngle > (up + h)) {
-          _phase = _PushupPhase.plank;
+          _bottomConfirmFrames = 0;
         }
-
-      case _PushupPhase.bottom:
-        if (elbowAngle > (down + h)) {
-          _phase = _PushupPhase.ascending;
-        }
-
-      case _PushupPhase.ascending:
-        if (elbowAngle > (up - h)) {
-          if (_validBottomReached) {
+      } else if (elbowAngle > (up + h)) {
+        _phase = _PushupPhase.plank;
+        _bottomConfirmFrames = 0;
+        _topConfirmFrames = 0;
+      }
+    } else if (_phase == _PushupPhase.bottom) {
+      if (elbowAngle < _minAngleInRep) {
+        _minAngleInRep = elbowAngle;
+      }
+      if (elbowAngle > (down + h)) {
+        _phase = _PushupPhase.ascending;
+        _topConfirmFrames = 0;
+      }
+    } else if (_phase == _PushupPhase.ascending) {
+      if (elbowAngle < _minAngleInRep) {
+        _minAngleInRep = elbowAngle;
+      }
+      if (elbowAngle > (up - h)) {
+        _topConfirmFrames++;
+        if (_topConfirmFrames >= _transitionDebounceFrames) {
+          final repRange = _repStartAngle - _minAngleInRep;
+          if (_validBottomReached && repRange >= minRepRangeAngle) {
             _repCount++;
             _phase = _PushupPhase.plank;
+            _validBottomReached = false;
+            _bottomConfirmFrames = 0;
+            _topConfirmFrames = 0;
+            _repStartAngle = 0.0;
+            _minAngleInRep = 0.0;
             return true;
           }
           _phase = _PushupPhase.plank;
+          _bottomConfirmFrames = 0;
+          _topConfirmFrames = 0;
+          _repStartAngle = 0.0;
+          _minAngleInRep = 0.0;
         }
+      } else if (elbowAngle < down) {
+        _phase = _PushupPhase.bottom;
+        _topConfirmFrames = 0;
+      }
     }
 
     return false;
@@ -73,6 +113,10 @@ class PushupRepStateMachine {
     _phase = _PushupPhase.plank;
     _repCount = 0;
     _validBottomReached = false;
+    _bottomConfirmFrames = 0;
+    _topConfirmFrames = 0;
+    _repStartAngle = 0.0;
+    _minAngleInRep = 0.0;
   }
 }
 

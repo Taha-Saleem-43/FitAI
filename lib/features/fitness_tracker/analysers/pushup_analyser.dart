@@ -23,39 +23,42 @@ class PushupAnalyser extends BaseAnalyser {
     if (!LandmarkValidator.isPushupFrameValid(map)) {
       return AnalysisResult.invalid(
         repCount: _stateMachine.repCount,
-        reason: 'Keep shoulders, elbows, and wrists visible.',
+        reason: 'Keep one shoulder, elbow, and wrist chain visible.',
       );
     }
 
-    final lShoulder = map[PoseLandmarkType.leftShoulder]!;
-    final rShoulder = map[PoseLandmarkType.rightShoulder]!;
-    final lElbow = map[PoseLandmarkType.leftElbow]!;
-    final rElbow = map[PoseLandmarkType.rightElbow]!;
-    final lWrist = map[PoseLandmarkType.leftWrist]!;
-    final rWrist = map[PoseLandmarkType.rightWrist]!;
-    final lHip = map[PoseLandmarkType.leftHip];
-    final rHip = map[PoseLandmarkType.rightHip];
-    final lAnkle = map[PoseLandmarkType.leftAnkle];
-    final rAnkle = map[PoseLandmarkType.rightAnkle];
+    final leftChain = _visibleArmChain(
+      map,
+      PoseLandmarkType.leftShoulder,
+      PoseLandmarkType.leftElbow,
+      PoseLandmarkType.leftWrist,
+    );
+    final rightChain = _visibleArmChain(
+      map,
+      PoseLandmarkType.rightShoulder,
+      PoseLandmarkType.rightElbow,
+      PoseLandmarkType.rightWrist,
+    );
+    final primaryChain = leftChain ?? rightChain;
+    final secondaryChain = leftChain != null && rightChain != null
+        ? (identical(primaryChain, leftChain) ? rightChain : leftChain)
+        : null;
 
-    final leftElbowAngle = elbowAngle(
-      shoulder: lShoulder,
-      elbow: lElbow,
-      wrist: lWrist,
-    );
-    final rightElbowAngle = elbowAngle(
-      shoulder: rShoulder,
-      elbow: rElbow,
-      wrist: rWrist,
-    );
-    final leftElbowConfidence = meanConfidence([lShoulder, lElbow, lWrist]);
-    final rightElbowConfidence = meanConfidence([rShoulder, rElbow, rWrist]);
-    final rawAvgElbowAngle = confidenceWeightedAverage(
-      firstValue: leftElbowAngle,
-      firstConfidence: leftElbowConfidence,
-      secondValue: rightElbowAngle,
-      secondConfidence: rightElbowConfidence,
-    );
+    if (primaryChain == null) {
+      return AnalysisResult.invalid(
+        repCount: _stateMachine.repCount,
+        reason: 'Keep one shoulder, elbow, and wrist chain visible.',
+      );
+    }
+
+    final rawAvgElbowAngle = secondaryChain == null
+        ? primaryChain.elbowAngle
+        : confidenceWeightedAverage(
+            firstValue: primaryChain.elbowAngle,
+            firstConfidence: primaryChain.confidence,
+            secondValue: secondaryChain.elbowAngle,
+            secondConfidence: secondaryChain.confidence,
+          );
     final avgElbowAngle = smoothAngle('pushup.avgElbowAngle', rawAvgElbowAngle);
     final dynamicHysteresis = adaptiveHysteresis(
       signalKey: 'pushup.avgElbowAngle',
@@ -64,35 +67,37 @@ class PushupAnalyser extends BaseAnalyser {
     );
 
     double? avgBodyLineAngle;
-    if (lHip != null && rHip != null && lAnkle != null && rAnkle != null) {
-      final leftBodyLineAngle = AngleCalculator.fromCoordinates(
-        ax: lShoulder.x,
-        ay: lShoulder.y,
+    final lHip = map[PoseLandmarkType.leftHip];
+    final rHip = map[PoseLandmarkType.rightHip];
+    final lAnkle = map[PoseLandmarkType.leftAnkle];
+    final rAnkle = map[PoseLandmarkType.rightAnkle];
+    if (leftChain != null && lHip != null && lAnkle != null) {
+      avgBodyLineAngle = smoothAngle(
+        'pushup.avgBodyLineAngle',
+        AngleCalculator.fromCoordinates(
+        ax: leftChain.shoulder.x,
+        ay: leftChain.shoulder.y,
         bx: lHip.x,
         by: lHip.y,
         cx: lAnkle.x,
         cy: lAnkle.y,
+      ),
       );
-      final rightBodyLineAngle = AngleCalculator.fromCoordinates(
-        ax: rShoulder.x,
-        ay: rShoulder.y,
+    } else if (rightChain != null && rHip != null && rAnkle != null) {
+      avgBodyLineAngle = smoothAngle(
+        'pushup.avgBodyLineAngle',
+        AngleCalculator.fromCoordinates(
+        ax: rightChain.shoulder.x,
+        ay: rightChain.shoulder.y,
         bx: rHip.x,
         by: rHip.y,
         cx: rAnkle.x,
         cy: rAnkle.y,
+      ),
       );
-      final leftBodyConfidence = meanConfidence([lShoulder, lHip, lAnkle]);
-      final rightBodyConfidence = meanConfidence([rShoulder, rHip, rAnkle]);
-      final rawAvgBodyLineAngle = confidenceWeightedAverage(
-        firstValue: leftBodyLineAngle,
-        firstConfidence: leftBodyConfidence,
-        secondValue: rightBodyLineAngle,
-        secondConfidence: rightBodyConfidence,
-      );
-      avgBodyLineAngle = smoothAngle('pushup.avgBodyLineAngle', rawAvgBodyLineAngle);
     }
 
-    final avgShoulderY = (lShoulder.y + rShoulder.y) / 2;
+    final avgShoulderY = primaryChain.shoulder.y;
     final scale = estimateBodyScale(map);
     // Loosened: allow slower / smoother reps to still count.
     final normalizedMotionThreshold =
@@ -110,10 +115,8 @@ class PushupAnalyser extends BaseAnalyser {
     final mistakes = _evaluateForm(
       elbowAngle: avgElbowAngle,
       bodyLineAngle: avgBodyLineAngle,
-      lShoulder: lShoulder,
-      lElbow: lElbow,
-      rShoulder: rShoulder,
-      rElbow: rElbow,
+      primaryChain: primaryChain,
+      secondaryChain: secondaryChain,
     );
     currentFormScore = (100 - mistakes.length * 10).clamp(0, 100);
 
@@ -155,10 +158,8 @@ class PushupAnalyser extends BaseAnalyser {
   List<String> _evaluateForm({
     required double elbowAngle,
     required double? bodyLineAngle,
-    required PoseLandmark lShoulder,
-    required PoseLandmark lElbow,
-    required PoseLandmark rShoulder,
-    required PoseLandmark rElbow,
+    required _VisibleArmChain primaryChain,
+    required _VisibleArmChain? secondaryChain,
   }) {
     final mistakes = <String>[];
 
@@ -172,13 +173,66 @@ class PushupAnalyser extends BaseAnalyser {
       mistakes.add('Go lower and bend elbows more');
     }
 
-    final leftElbowShoulderDelta = (lElbow.x - lShoulder.x).abs();
-    final rightElbowShoulderDelta = (rElbow.x - rShoulder.x).abs();
-    if (leftElbowShoulderDelta > PushupThresholds.elbowFlareTolerance ||
-        rightElbowShoulderDelta > PushupThresholds.elbowFlareTolerance) {
+    final primaryElbowShoulderDelta =
+        (primaryChain.elbow.x - primaryChain.shoulder.x).abs();
+    final secondaryElbowShoulderDelta = secondaryChain == null
+        ? 0.0
+        : (secondaryChain.elbow.x - secondaryChain.shoulder.x).abs();
+    if (primaryElbowShoulderDelta > PushupThresholds.elbowFlareTolerance ||
+        secondaryElbowShoulderDelta > PushupThresholds.elbowFlareTolerance) {
       mistakes.add('Keep elbows closer to your torso');
     }
 
     return mistakes;
   }
+
+  _VisibleArmChain? _visibleArmChain(
+    Map<PoseLandmarkType, PoseLandmark> map,
+    PoseLandmarkType shoulderType,
+    PoseLandmarkType elbowType,
+    PoseLandmarkType wristType,
+  ) {
+    final shoulder = map[shoulderType];
+    final elbow = map[elbowType];
+    final wrist = map[wristType];
+    if (shoulder == null || elbow == null || wrist == null) {
+      return null;
+    }
+
+    if (shoulder.likelihood < PushupThresholds.landmarkMinConfidence ||
+        elbow.likelihood < PushupThresholds.landmarkMinConfidence ||
+        wrist.likelihood < PushupThresholds.landmarkMinConfidence) {
+      return null;
+    }
+
+    final elbowAngleValue = elbowAngle(
+      shoulder: shoulder,
+      elbow: elbow,
+      wrist: wrist,
+    );
+
+    return _VisibleArmChain(
+      shoulder: shoulder,
+      elbow: elbow,
+      wrist: wrist,
+      elbowAngle: elbowAngleValue,
+      confidence: meanConfidence([shoulder, elbow, wrist]),
+    );
+  }
+}
+
+class _VisibleArmChain {
+  final PoseLandmark shoulder;
+  final PoseLandmark elbow;
+  final PoseLandmark wrist;
+  final double elbowAngle;
+  final double confidence;
+
+  const _VisibleArmChain({
+    required this.shoulder,
+    required this.elbow,
+    required this.wrist,
+    required this.elbowAngle,
+    required this.confidence,
+  });
 }
