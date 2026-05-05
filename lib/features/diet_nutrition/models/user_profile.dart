@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 class UserProfile {
   final int age;
   final String gender;

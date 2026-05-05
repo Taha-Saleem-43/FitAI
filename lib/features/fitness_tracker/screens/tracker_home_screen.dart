@@ -38,6 +38,8 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
     final state = ref.watch(trackerProvider);
     final notifier = ref.read(trackerProvider.notifier);
     final controller = notifier.cameraController;
+    final canSwapCamera = notifier.canSwitchCamera;
+    final currentLensDirection = notifier.cameraLensDirection;
     final result = state.result;
     final personDetected = state.personDetected;
     final exerciseType = state.exerciseType;
@@ -110,6 +112,9 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
                   controller: controller,
                   instruction: instruction,
                   personDetected: personDetected,
+                  canSwapCamera: canSwapCamera,
+                  onSwapCamera: notifier.switchCamera,
+                  currentLensDirection: currentLensDirection,
                 ),
                 const SizedBox(height: 16),
                 _buildPrimaryStatsRow(
@@ -155,6 +160,9 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
     required CameraController? controller,
     required String instruction,
     required bool personDetected,
+    required bool canSwapCamera,
+    required Future<void> Function() onSwapCamera,
+    required CameraLensDirection currentLensDirection,
   }) {
     return SizedBox(
       height: height,
@@ -165,6 +173,9 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
           controller: controller,
           instruction: instruction,
           personDetected: personDetected,
+          canSwapCamera: canSwapCamera,
+          onSwapCamera: onSwapCamera,
+          currentLensDirection: currentLensDirection,
         ),
       ),
     );
@@ -175,6 +186,9 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
     required CameraController? controller,
     required String instruction,
     required bool personDetected,
+    required bool canSwapCamera,
+    required Future<void> Function() onSwapCamera,
+    required CameraLensDirection currentLensDirection,
   }) {
     if (state.isLoading) {
       return Container(
@@ -322,6 +336,29 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
           ),
         ),
         Positioned(
+          right: 12,
+          bottom: 12,
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.55),
+              shape: BoxShape.circle,
+            ),
+            child: IconButton(
+              onPressed: canSwapCamera ? onSwapCamera : null,
+              icon: const Icon(Icons.cameraswitch_rounded),
+              color: Colors.white,
+              tooltip: canSwapCamera
+                  ? (currentLensDirection == CameraLensDirection.back
+                      ? 'Switch to front camera'
+                      : 'Switch to back camera')
+                  : 'No alternate camera available',
+              iconSize: 18,
+              padding: const EdgeInsets.all(8),
+              constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+            ),
+          ),
+        ),
+        Positioned(
           left: 12,
           bottom: 12,
           child: Container(
@@ -339,7 +376,7 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
                   decoration: const BoxDecoration(
                     color: Colors.white,
                     shape: BoxShape.circle,
-                  ),
+                ),
                 ),
                 const SizedBox(width: 7),
                 Text(

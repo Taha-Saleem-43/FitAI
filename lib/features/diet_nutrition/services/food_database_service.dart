@@ -1,4 +1,3 @@
-import 'package:hive_flutter/hive_flutter.dart';
 import 'food_catalog_service.dart';
 import '../models/food_item.dart';
 

@@ -134,7 +134,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              colorScheme.primary.withOpacity(0.1),
+              colorScheme.primary.withValues(alpha: 0.1),
               Colors.white,
             ],
           ),
@@ -195,9 +195,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.red.withOpacity(0.1),
+                    color: Colors.red.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.red.withOpacity(0.3)),
+                    border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     children: [
@@ -344,7 +344,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
             ),
             const SizedBox(height: 20),
             DropdownButtonFormField<String>(
-              value: _gender,
+              initialValue: _gender,
               decoration: InputDecoration(
                 labelText: 'Gender',
                 prefixIcon: const Icon(Icons.wc_outlined),
@@ -426,7 +426,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         );
       case 2:
         return DropdownButtonFormField<String>(
-          value: _goal,
+          initialValue: _goal,
           decoration: InputDecoration(
             labelText: 'Fitness Goal',
             hintText: 'Select your fitness goal',

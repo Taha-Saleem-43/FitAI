@@ -61,7 +61,7 @@ class DietNotifier extends StateNotifier<DietState> {
       final profile = _seedProfile ?? storedProfile;
       if (_seedProfile != null) {
         try {
-          await _profileService.saveProfile(_seedProfile!);
+          await _profileService.saveProfile(_seedProfile);
         } catch (_) {
           // Keep the in-memory profile available even if persistence fails.
         }
