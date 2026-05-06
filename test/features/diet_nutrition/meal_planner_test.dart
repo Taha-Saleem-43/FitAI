@@ -1,8 +1,5 @@
-import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:fitai/features/diet_nutrition/models/food_item.dart';
@@ -90,35 +87,6 @@ class _MemoryMealPlanService extends MealPlanService {
   @override
   Future<void> clearPlan() async {
     storedPlan = null;
-  }
-}
-
-class _RecordingDietNotifier extends DietNotifier {
-  _RecordingDietNotifier(this.events)
-      : super(
-          _FakeUserProfileService(),
-          _FakeFoodDatabaseService(List<FoodItem>.of(_catalogFoods)),
-          mealPlanService: _MemoryMealPlanService(),
-        );
-
-  final List<String> events;
-  UserProfile? profileSeenDuringGenerate;
-
-  @override
-  Future<void> saveProfile(UserProfile profile) async {
-    events.add('save:start');
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-    events.add('save:end');
-    state = state.copyWith(profile: profile);
-  }
-
-  @override
-  Future<void> generatePlan() async {
-    events.add('generate:start');
-    profileSeenDuringGenerate = state.profile;
-    events.add(profileSeenDuringGenerate == null
-        ? 'generate:null'
-        : 'generate:profile');
   }
 }
 

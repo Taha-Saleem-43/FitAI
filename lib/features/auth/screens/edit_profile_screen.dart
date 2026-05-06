@@ -106,6 +106,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         return;
       }
 
+      if (!mounted) return;
+
       setState(() => _isSaving = false);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Profile updated successfully!')),
@@ -197,7 +199,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
             // Gender
             DropdownButtonFormField<String>(
-              value: _gender,
+              initialValue: _gender,
               decoration: InputDecoration(
                 labelText: 'Gender',
                 prefixIcon: const Icon(Icons.wc_outlined),
@@ -297,7 +299,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
             // Goal
             DropdownButtonFormField<String>(
-              value: _goal,
+              initialValue: _goal,
               decoration: InputDecoration(
                 labelText: 'Fitness Goal',
                 prefixIcon: const Icon(Icons.flag_outlined),
@@ -336,9 +338,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.red.withOpacity(0.1),
+                  color: Colors.red.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.red.withOpacity(0.3)),
+                  border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   children: [
