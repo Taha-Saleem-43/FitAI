@@ -24,6 +24,7 @@ class SquatAnalyser extends BaseAnalyser {
   @override
   AnalysisResult analyse(List<PoseLandmark> landmarks) {
     final map = toMap(landmarks);
+    final bodyScale = estimateBodyScale(map);
 
     // ── Step 1: Presence + placement validation ────────────────────
     if (!LandmarkValidator.isFullBodyVisible(map)) {
@@ -37,6 +38,8 @@ class SquatAnalyser extends BaseAnalyser {
       map,
       frameWidth: frameWidth,
       frameHeight: frameHeight,
+      allowDeepSquat: true,
+      bodyScale: bodyScale,
     )) {
       return AnalysisResult.invalid(
         repCount: _stateMachine.repCount,
@@ -116,7 +119,6 @@ class SquatAnalyser extends BaseAnalyser {
 
     // ── Step 5: Check motion ───────────────────────────────────────
     final avgHipY  = (lHip.y + rHip.y) / 2;
-    final scale = estimateBodyScale(map);
     // Loosen motion gating only when both legs are confidently visible.
     // This helps slow/controlled reps count without making partial/noisy frames
     // accidentally drive the rep state machine.
@@ -126,7 +128,8 @@ class SquatAnalyser extends BaseAnalyser {
     final normalizedMotionThreshold =
         (SquatThresholds.motionThreshold *
                 _tuning.motionGateMultiplier *
-                (scale / 200.0)) *
+                _tuning.sessionScaleMultiplier *
+          (bodyScale / 200.0)) *
             motionLoosenFactor;
     final isMoving = checkMotion(
       signalKey: 'squat.hipY',

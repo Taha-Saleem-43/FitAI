@@ -45,6 +45,19 @@ extension ExerciseTypeX on ExerciseType {
     }
   }
 
+  String get setupTip {
+    switch (this) {
+      case ExerciseType.squat:
+        return 'Side view, full body visible, phone around hip height';
+      case ExerciseType.pushup:
+        return 'Side view, keep shoulders to ankles visible, phone low';
+      case ExerciseType.lunge:
+        return 'Side view, keep the lead leg clear and stay centered';
+      case ExerciseType.plank:
+        return 'Side view at floor height, shoulders hips ankles visible';
+    }
+  }
+
   String get primaryAngleLabel {
     switch (this) {
       case ExerciseType.squat:

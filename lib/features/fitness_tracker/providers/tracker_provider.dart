@@ -16,6 +16,7 @@ import '../analysers/plank_analyser.dart';
 import '../utils/landmark_validator.dart';
 import '../utils/preview_coordinate_mapper.dart';
 import '../utils/skeleton_bounding_box.dart';
+import '../utils/session_calibration.dart';
 
 /// The wiring layer — connects CameraService, PoseDetectorService,
 /// and SquatAnalyser into a single Riverpod state stream.
@@ -40,6 +41,9 @@ class TrackerState {
   final int? frameHeight;     // RAW frame height (not oriented)
   final InputImageRotation? frameRotation;
   final RuntimeTuning runtimeTuning;
+  final bool isCalibrating;
+  final String calibrationMessage;
+  final double calibrationProgress;
 
   const TrackerState({
     this.isReady = false,
@@ -56,6 +60,9 @@ class TrackerState {
     this.frameHeight,
     this.frameRotation,
     this.runtimeTuning = RuntimeTuning.kDefaults,
+    this.isCalibrating = false,
+    this.calibrationMessage = 'Calibrating your setup automatically...',
+    this.calibrationProgress = 0.0,
   });
 
   TrackerState copyWith({
@@ -73,6 +80,9 @@ class TrackerState {
     Object? frameHeight = _unset,
     Object? frameRotation = _unset,
     RuntimeTuning? runtimeTuning,
+    bool? isCalibrating,
+    Object? calibrationMessage = _unset,
+    double? calibrationProgress,
   }) {
     return TrackerState(
       isReady:   isReady   ?? this.isReady,
@@ -98,6 +108,12 @@ class TrackerState {
           ? this.frameRotation
           : frameRotation as InputImageRotation?,
       runtimeTuning: runtimeTuning ?? this.runtimeTuning,
+      isCalibrating: isCalibrating ?? this.isCalibrating,
+      calibrationMessage: identical(calibrationMessage, _unset)
+          ? this.calibrationMessage
+          : calibrationMessage as String,
+      calibrationProgress:
+          calibrationProgress ?? this.calibrationProgress,
     );
   }
 }
@@ -122,8 +138,97 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
   int _consecutiveHits = 0;
   NormalizedBoundingBox? _lastStableBoundingBox;
   final Map<PoseLandmarkType, Offset> _smoothedLandmarkPositions = {};
+  final SessionCalibrationController _calibration = SessionCalibrationController();
 
   TrackerNotifier() : super(const TrackerState()) {
+    _applyTuningToCurrentAnalyser();
+  }
+
+  void _beginCalibration() {
+    _calibration.begin(state.exerciseType);
+    _syncCalibrationState();
+    _resetSessionScaleForCurrentExercise();
+  }
+
+  void _syncCalibrationState() {
+    state = state.copyWith(
+      isCalibrating: _calibration.isCollecting,
+      calibrationMessage: _calibration.message,
+      calibrationProgress: _calibration.progress,
+    );
+  }
+
+  void _resetSessionScaleForCurrentExercise() {
+    if (state.exerciseType == ExerciseType.squat) {
+      state = state.copyWith(
+        runtimeTuning: state.runtimeTuning.copyWith(
+          squat: state.runtimeTuning.squat.copyWith(
+            sessionScaleMultiplier: 1.0,
+          ),
+        ),
+      );
+    } else if (state.exerciseType == ExerciseType.pushup) {
+      state = state.copyWith(
+        runtimeTuning: state.runtimeTuning.copyWith(
+          pushup: state.runtimeTuning.pushup.copyWith(
+            sessionScaleMultiplier: 1.0,
+          ),
+        ),
+      );
+    } else if (state.exerciseType == ExerciseType.lunge) {
+      state = state.copyWith(
+        runtimeTuning: state.runtimeTuning.copyWith(
+          lunge: state.runtimeTuning.lunge.copyWith(
+            sessionScaleMultiplier: 1.0,
+          ),
+        ),
+      );
+    } else {
+      state = state.copyWith(
+        runtimeTuning: state.runtimeTuning.copyWith(
+          plank: state.runtimeTuning.plank.copyWith(
+            sessionScaleMultiplier: 1.0,
+          ),
+        ),
+      );
+    }
+    _applyTuningToCurrentAnalyser();
+  }
+
+  void _applyCalibrationToCurrentExercise(CalibrationProfile profile) {
+    if (state.exerciseType == ExerciseType.squat) {
+      state = state.copyWith(
+        runtimeTuning: state.runtimeTuning.copyWith(
+          squat: state.runtimeTuning.squat.copyWith(
+            sessionScaleMultiplier: profile.sessionScaleMultiplier,
+          ),
+        ),
+      );
+    } else if (state.exerciseType == ExerciseType.pushup) {
+      state = state.copyWith(
+        runtimeTuning: state.runtimeTuning.copyWith(
+          pushup: state.runtimeTuning.pushup.copyWith(
+            sessionScaleMultiplier: profile.sessionScaleMultiplier,
+          ),
+        ),
+      );
+    } else if (state.exerciseType == ExerciseType.lunge) {
+      state = state.copyWith(
+        runtimeTuning: state.runtimeTuning.copyWith(
+          lunge: state.runtimeTuning.lunge.copyWith(
+            sessionScaleMultiplier: profile.sessionScaleMultiplier,
+          ),
+        ),
+      );
+    } else {
+      state = state.copyWith(
+        runtimeTuning: state.runtimeTuning.copyWith(
+          plank: state.runtimeTuning.plank.copyWith(
+            sessionScaleMultiplier: profile.sessionScaleMultiplier,
+          ),
+        ),
+      );
+    }
     _applyTuningToCurrentAnalyser();
   }
 
@@ -139,6 +244,7 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       _poseDetector.initialize();
 
       state = state.copyWith(isLoading: false, isReady: true);
+      _beginCalibration();
 
       // Start streaming frames through the pipeline
       await _camera.startStream(_processFrame);
@@ -158,6 +264,24 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     final landmarks = await _poseDetector.processFrame(image, rotation);
 
     if (landmarks.isEmpty) {
+      if (_calibration.isCollecting) {
+        _syncCalibrationState();
+        if (mounted) {
+          state = state.copyWith(
+            personDetected: false,
+            landmarkCount: 0,
+            lastFrameAt: DateTime.now(),
+            skeletonBoundingBox: null,
+            poseLandmarks: const [],
+            frameWidth: image.width,
+            frameHeight: image.height,
+            frameRotation: rotation,
+            result: null,
+          );
+        }
+        return;
+      }
+
       if (_poseDetector.lastFrameDroppedForBackpressure) {
         return;
       }
@@ -206,30 +330,70 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     );
     final orientedFrameWidth = orientedSize.width.round();
     final orientedFrameHeight = orientedSize.height.round();
+    final map = {for (final l in landmarks) l.type: l};
 
     // In low light, MLKit landmark likelihood drops. Relax detection slightly.
     final luma = _poseDetector.lastLumaMean;
     final lowLight = luma != null && luma < 55;
     final effectiveMinConfidence = lowLight ? (_humanMinConfidence - 0.05) : _humanMinConfidence;
+    final baseAnalyser = _analyser is BaseAnalyser ? _analyser as BaseAnalyser : null;
+    final bodyScale = baseAnalyser?.estimateBodyScale(map) ?? 200.0;
+    var calibrationProfile = _calibration.profile;
+    final calibratedMinWidthFraction = calibrationProfile == null
+        ? _humanMinWidthFraction
+        : calibrationProfile.tunedMinWidthFraction(_humanMinWidthFraction);
+    final calibratedMinHeightFraction = calibrationProfile == null
+        ? _humanMinHeightFraction
+        : calibrationProfile.tunedMinHeightFraction(_humanMinHeightFraction);
 
     // Coarse pipeline-level gate: prevents random objects from flipping
     // detection to "true". Require N consecutive plausible frames.
-    final map = {for (final l in landmarks) l.type: l};
     final likelyHuman = _analyser is PushupAnalyser
         ? LandmarkValidator.isPushupPoseLikelyHuman(
             map,
             frameWidth: orientedFrameWidth,
             frameHeight: orientedFrameHeight,
             minConfidence: effectiveMinConfidence.clamp(0.25, 0.60),
+            minWidthFraction: calibratedMinWidthFraction,
+            minHeightFraction: calibratedMinHeightFraction,
           )
+        : _analyser is SquatAnalyser
+            ? LandmarkValidator.isLikelyHumanPose(
+                map,
+                frameWidth: orientedFrameWidth,
+                frameHeight: orientedFrameHeight,
+                minConfidence: effectiveMinConfidence.clamp(0.25, 0.60),
+                minWidthFraction: calibratedMinWidthFraction,
+                minHeightFraction: calibratedMinHeightFraction,
+                allowDeepSquat: true,
+                bodyScale: bodyScale,
+              )
         : LandmarkValidator.isLikelyHumanPose(
             map,
             frameWidth: orientedFrameWidth,
             frameHeight: orientedFrameHeight,
             minConfidence: effectiveMinConfidence.clamp(0.25, 0.60),
-            minWidthFraction: _humanMinWidthFraction,
-            minHeightFraction: _humanMinHeightFraction,
+            minWidthFraction: calibratedMinWidthFraction,
+            minHeightFraction: calibratedMinHeightFraction,
           );
+
+    if (_calibration.isCollecting && !likelyHuman) {
+      _syncCalibrationState();
+      if (mounted) {
+        state = state.copyWith(
+          personDetected: false,
+          landmarkCount: landmarks.length,
+          lastFrameAt: DateTime.now(),
+          skeletonBoundingBox: null,
+          poseLandmarks: const [],
+          frameWidth: image.width,
+          frameHeight: image.height,
+          frameRotation: rotation,
+          result: null,
+        );
+      }
+      return;
+    }
 
     if (!likelyHuman) {
       _consecutiveHits = 0;
@@ -256,6 +420,45 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       return;
     }
 
+    if (_calibration.isCollecting) {
+      final observation = _buildCalibrationObservation(
+        landmarks: landmarks,
+        frameWidth: image.width,
+        frameHeight: image.height,
+        rotation: rotation,
+        bodyScale: bodyScale,
+        map: map,
+      );
+
+      if (observation != null) {
+        final locked = _calibration.observe(observation);
+        _syncCalibrationState();
+        calibrationProfile = _calibration.profile;
+        if (locked && calibrationProfile != null) {
+          _applyCalibrationToCurrentExercise(calibrationProfile);
+        }
+      } else {
+        _syncCalibrationState();
+      }
+
+      if (!_calibration.isLocked) {
+        if (mounted) {
+          state = state.copyWith(
+            personDetected: true,
+            landmarkCount: landmarks.length,
+            lastFrameAt: DateTime.now(),
+            skeletonBoundingBox: null,
+            poseLandmarks: const [],
+            frameWidth: image.width,
+            frameHeight: image.height,
+            frameRotation: rotation,
+            result: null,
+          );
+        }
+        return;
+      }
+    }
+
     _consecutiveHits++;
     final confirmed = _consecutiveHits >= _minHitsToConfirm;
     final rawBox = _useSkeletonBoundingBox
@@ -268,8 +471,8 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
         : null;
     final smoothedBox = _smoothBoundingBox(rawBox);
 
-    if (_analyser is BaseAnalyser) {
-      (_analyser as BaseAnalyser).setFrameContext(
+    if (baseAnalyser != null) {
+      baseAnalyser.setFrameContext(
         width: orientedFrameWidth,
         height: orientedFrameHeight,
       );
@@ -282,6 +485,9 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     // Only update state if mounted (screen still open)
     if (mounted) {
       state = state.copyWith(
+        isCalibrating: _calibration.isCollecting,
+        calibrationMessage: _calibration.message,
+        calibrationProgress: _calibration.progress,
         personDetected: confirmed,
         landmarkCount: landmarks.length,
         lastFrameAt: DateTime.now(),
@@ -343,6 +549,53 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     return smoothed;
   }
 
+  CalibrationObservation? _buildCalibrationObservation({
+    required List<PoseLandmark> landmarks,
+    required int frameWidth,
+    required int frameHeight,
+    required InputImageRotation rotation,
+    required double bodyScale,
+    required Map<PoseLandmarkType, PoseLandmark> map,
+  }) {
+    final box = SkeletonBoundingBoxCalculator.fromLandmarks(
+      landmarks: landmarks,
+      frameWidth: frameWidth,
+      frameHeight: frameHeight,
+      rotation: rotation,
+    );
+    if (box == null) return null;
+
+    final leftAnkle = map[PoseLandmarkType.leftAnkle];
+    final rightAnkle = map[PoseLandmarkType.rightAnkle];
+    double? stanceWidthFraction;
+    if (leftAnkle != null && rightAnkle != null) {
+      final leftNorm = PreviewCoordinateMapper.normalizeLandmarkPoint(
+        x: leftAnkle.x,
+        y: leftAnkle.y,
+        frameWidth: frameWidth,
+        frameHeight: frameHeight,
+        rotation: rotation,
+      );
+      final rightNorm = PreviewCoordinateMapper.normalizeLandmarkPoint(
+        x: rightAnkle.x,
+        y: rightAnkle.y,
+        frameWidth: frameWidth,
+        frameHeight: frameHeight,
+        rotation: rotation,
+      );
+      stanceWidthFraction = (leftNorm.dx - rightNorm.dx).abs();
+    }
+
+    return CalibrationObservation(
+      bodyScale: bodyScale,
+      bodyWidthFraction: box.width,
+      bodyHeightFraction: box.height,
+      centerXFraction: (box.left + box.right) / 2,
+      centerYFraction: (box.top + box.bottom) / 2,
+      stanceWidthFraction: stanceWidthFraction,
+    );
+  }
+
   /// Pauses the camera stream — call when app goes to background.
   Future<void> pause() async {
     await _camera.stopStream();
@@ -358,7 +611,6 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     if (state.exerciseType == type) return;
 
     _analyser = _createAnalyser(type);
-    _applyTuningToCurrentAnalyser();
     _consecutiveMisses = 0;
     _consecutiveHits = 0;
     _smoothedLandmarkPositions.clear(); // Reset landmark smoothing cache
@@ -376,6 +628,7 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       frameRotation: null,
       error: null,
     );
+    _beginCalibration();
     _lastStableBoundingBox = null;
   }
 
@@ -395,6 +648,7 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       frameHeight: null,
       frameRotation: null,
     );
+    _beginCalibration();
     _lastStableBoundingBox = null;
   }
 

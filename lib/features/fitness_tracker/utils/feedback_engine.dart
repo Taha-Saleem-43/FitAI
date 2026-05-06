@@ -1,51 +1,129 @@
 import '../../../core/models/analysis_result.dart';
+import '../../../core/models/exercise_type.dart';
 
 /// Maps AnalysisResult to human-readable coaching messages.
 /// Called every frame — returns the highest priority message to display.
 class FeedbackEngine {
   /// Returns a single coaching string based on the current result.
   /// Priority: validation errors → form mistakes → phase encouragement.
-  static String getMessage(AnalysisResult result) {
-    // Invalid frame — guide the user to fix camera position
+  static String getMessage(
+    AnalysisResult result,
+    ExerciseType exerciseType,
+  ) {
     if (!result.isValid) {
-      return result.invalidReason ?? 'Adjust your position';
+      return _invalidMessage(result.invalidReason, exerciseType);
     }
 
-    // Form mistakes — show the most important one
     if (result.mistakes.isNotEmpty) {
       return result.mistakes.first;
     }
 
-    // Rep just completed — celebrate
     if (result.repCompleted) {
-      return _repCompleteMessage(result.repCount);
+      return _repCompleteMessage(exerciseType, result.repCount);
     }
 
-    // Phase-based encouragement
-    return _phaseMessage(result.phase, result.formScore);
+    return _phaseMessage(exerciseType, result.phase, result.formScore);
   }
 
-  static String _phaseMessage(String phase, int score) {
-    switch (phase) {
-      case 'Standing':   return 'Ready — begin the movement';
-      case 'Plank':      return 'Brace your core — begin when ready';
-      case 'Going down': return 'Good — keep going lower';
-      case 'Hold':       return score >= 80
-          ? 'Perfect depth — now drive up!'
-          : 'Hold — fix your form then drive up';
-      case 'Bottom':     return score >= 80
-          ? 'Great depth — press up'
-          : 'Hold briefly and keep form tight';
-      case 'Coming up':  return 'Drive up with control';
-      default:           return 'Get into position';
+  static String waitingMessage(ExerciseType exerciseType) {
+    return exerciseType.setupTip;
+  }
+
+  static String _invalidMessage(String? reason, ExerciseType exerciseType) {
+    final message = reason?.trim();
+    if (message == null || message.isEmpty) {
+      return waitingMessage(exerciseType);
+    }
+
+    if (message.contains('No person detected')) {
+      return waitingMessage(exerciseType);
+    }
+
+    return message;
+  }
+
+  static String _phaseMessage(
+    ExerciseType exerciseType,
+    String phase,
+    int score,
+  ) {
+    switch (exerciseType) {
+      case ExerciseType.squat:
+        switch (phase) {
+          case 'Standing':
+            return 'Set your stance and brace your core';
+          case 'Going down':
+            return 'Sit hips back and keep knees tracking toes';
+          case 'Hold':
+            return score >= 80
+                ? 'Deep enough — drive up with control'
+                : 'Get a little lower and stay tight';
+          case 'Bottom':
+            return score >= 80
+                ? 'Hit depth — now press up'
+                : 'Hold depth and keep your chest proud';
+          case 'Coming up':
+            return 'Drive through your heels';
+          default:
+            return 'Get into squat position';
+        }
+      case ExerciseType.pushup:
+        switch (phase) {
+          case 'Plank':
+            return 'Lock in a straight line and brace your core';
+          case 'Going down':
+            return 'Lower with control and keep elbows tucked';
+          case 'Hold':
+            return score >= 80
+                ? 'Stay tight — press from the bottom'
+                : 'Keep tension through your whole body';
+          case 'Bottom':
+            return score >= 80
+                ? 'Chest low — push the floor away'
+                : 'Hold control and keep your body rigid';
+          case 'Coming up':
+            return 'Press up as one strong line';
+          default:
+            return 'Set your push-up plank';
+        }
+      case ExerciseType.lunge:
+        switch (phase) {
+          case 'Standing':
+            return 'Reset tall and square your hips';
+          case 'Going down':
+            return 'Drop straight down and keep the front knee stacked';
+          case 'Hold':
+            return score >= 80
+                ? 'Stable bottom — drive through the front heel'
+                : 'Hold steady and keep your torso upright';
+          case 'Bottom':
+            return score >= 80
+                ? 'Bottom reached — rise smoothly'
+                : 'Sink a little deeper and stay balanced';
+          case 'Coming up':
+            return 'Rise with control and keep your balance';
+          default:
+            return 'Set your lunge stance';
+        }
+      case ExerciseType.plank:
+        return score >= 80
+            ? 'Hold a straight line and keep breathing'
+            : 'Tighten your core and level your hips';
     }
   }
 
-  static String _repCompleteMessage(int repCount) {
-    if (repCount == 1)  return 'First rep! Keep going';
-    if (repCount == 5)  return '5 reps — great work!';
-    if (repCount == 10) return '10 reps — crushing it!';
-    return 'Rep $repCount — keep it up!';
+  static String _repCompleteMessage(ExerciseType exerciseType, int repCount) {
+    final exerciseLabel = exerciseType.label.toLowerCase();
+    if (repCount == 1) {
+      return 'First $exerciseLabel rep — keep going';
+    }
+    if (repCount == 5) {
+      return '5 $exerciseLabel reps — great work';
+    }
+    if (repCount == 10) {
+      return '10 $exerciseLabel reps — crushing it';
+    }
+    return '$exerciseLabel rep $repCount — keep it up';
   }
 }
 
@@ -60,9 +138,9 @@ class GuidanceSnapshot {
     required this.mistakes,
   });
 
-  factory GuidanceSnapshot.waiting() {
-    return const GuidanceSnapshot(
-      feedback: 'Align your body inside the frame to begin analysis',
+  factory GuidanceSnapshot.waiting({ExerciseType exerciseType = ExerciseType.squat}) {
+    return GuidanceSnapshot(
+      feedback: FeedbackEngine.waitingMessage(exerciseType),
       validation: 'Waiting',
       mistakes: 'No major form issues',
     );
@@ -85,12 +163,16 @@ class GuidanceStabilizer {
     _mistakesLane.reset();
   }
 
-  GuidanceSnapshot update(AnalysisResult result, {DateTime? now}) {
+  GuidanceSnapshot update(
+    AnalysisResult result, {
+    ExerciseType exerciseType = ExerciseType.squat,
+    DateTime? now,
+  }) {
     final currentTime = now ?? DateTime.now();
 
-    final rawFeedback = FeedbackEngine.getMessage(result);
+    final rawFeedback = FeedbackEngine.getMessage(result, exerciseType);
     final rawValidation = result.invalidReason ??
-        (result.isValid ? 'Frame valid' : 'Waiting');
+        (result.isValid ? exerciseType.setupTip : 'Waiting');
     final rawMistakes = result.mistakes.isEmpty
         ? 'No major form issues'
         : result.mistakes.join(' • ');

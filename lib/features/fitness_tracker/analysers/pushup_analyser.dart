@@ -103,6 +103,7 @@ class PushupAnalyser extends BaseAnalyser {
     final normalizedMotionThreshold =
         (PushupThresholds.motionThreshold *
                 _tuning.motionGateMultiplier *
+          _tuning.sessionScaleMultiplier *
                 (scale / 200.0)) *
             0.70;
     final isMoving = checkMotion(

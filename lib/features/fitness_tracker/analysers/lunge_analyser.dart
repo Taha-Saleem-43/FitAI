@@ -109,6 +109,7 @@ class LungeAnalyser extends BaseAnalyser {
     final normalizedMotionThreshold =
         (LungeThresholds.motionThreshold *
                 _tuning.motionGateMultiplier *
+        _tuning.sessionScaleMultiplier *
                 (scale / 200.0)) *
         0.80;
     final isMoving = checkMotion(

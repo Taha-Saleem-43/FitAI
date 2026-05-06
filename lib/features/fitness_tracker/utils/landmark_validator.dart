@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import '../../../core/constants/exercise_thresholds.dart';
 
@@ -19,6 +21,8 @@ class LandmarkValidator {
     double minConfidence = 0.45,
     double minWidthFraction = 0.14,
     double minHeightFraction = 0.22,
+    bool allowDeepSquat = false,
+    double? bodyScale,
   }) {
     if (frameWidth <= 0 || frameHeight <= 0) return false;
 
@@ -36,23 +40,30 @@ class LandmarkValidator {
     final points = <PoseLandmark>[];
     var sumConf = 0.0;
     var confCount = 0;
+    final compactness = allowDeepSquat && bodyScale != null && bodyScale > 0
+      ? ((200.0 - bodyScale.clamp(80.0, 220.0).toDouble()) / 200.0)
+        .clamp(0.0, 0.6)
+      : 0.0;
+    final effectiveMinConfidence = allowDeepSquat
+      ? math.max(0.25, minConfidence - (compactness * 0.05)).toDouble()
+      : minConfidence;
     for (final type in core) {
       final lm = landmarks[type];
       if (lm == null) continue;
-      if (lm.likelihood < minConfidence) continue;
+      if (lm.likelihood < effectiveMinConfidence) continue;
       points.add(lm);
       sumConf += lm.likelihood.clamp(0.0, 1.0);
       confCount++;
     }
 
     // Need at least hips + a couple of lower-body points to be believable.
-    final hasHips = (landmarks[PoseLandmarkType.leftHip]?.likelihood ?? 0) >= minConfidence ||
-        (landmarks[PoseLandmarkType.rightHip]?.likelihood ?? 0) >= minConfidence;
+    final hasHips = (landmarks[PoseLandmarkType.leftHip]?.likelihood ?? 0) >= effectiveMinConfidence ||
+      (landmarks[PoseLandmarkType.rightHip]?.likelihood ?? 0) >= effectiveMinConfidence;
     if (!hasHips) return false;
-    if (points.length < 5) return false;
+    if (points.length < (allowDeepSquat ? 4 : 5)) return false;
     if (confCount == 0) return false;
     final meanConf = sumConf / confCount;
-    if (meanConf < minConfidence) return false;
+    if (meanConf < effectiveMinConfidence) return false;
 
     var minX = points.first.x;
     var maxX = points.first.x;
@@ -67,8 +78,14 @@ class LandmarkValidator {
 
     final w = (maxX - minX).abs();
     final h = (maxY - minY).abs();
-    if (w < frameWidth * minWidthFraction) return false;
-    if (h < frameHeight * minHeightFraction) return false;
+    final effectiveMinWidthFraction = allowDeepSquat
+      ? math.max(0.085, minWidthFraction - (compactness * 0.015)).toDouble()
+      : minWidthFraction;
+    final effectiveMinHeightFraction = allowDeepSquat
+      ? math.max(0.11, minHeightFraction - (compactness * 0.03)).toDouble()
+      : minHeightFraction;
+    if (w < frameWidth * effectiveMinWidthFraction) return false;
+    if (h < frameHeight * effectiveMinHeightFraction) return false;
 
     // If enough landmarks exist, ensure the vertical order is plausible.
     if (!hasValidBodyOrder(landmarks)) return false;
@@ -341,7 +358,7 @@ class LandmarkValidator {
   /// Keep the body centered enough for stable tracking.
   static bool isBodyCentered(
     Map<PoseLandmarkType, PoseLandmark> landmarks,
-    {int? frameWidth, int? frameHeight}
+    {int? frameWidth, int? frameHeight, bool allowDeepSquat = false, double? bodyScale}
   ) {
     const required = [
       PoseLandmarkType.leftShoulder,
@@ -375,12 +392,19 @@ class LandmarkValidator {
       // Normalize width requirement and centering to the actual frame size.
       // This avoids device-specific pixel magic numbers.
       // Loosened slightly: allow more distance from camera.
-      final minBodyWidth = frameWidth * 0.14; // ~14% of frame width
+      final compactness = allowDeepSquat && bodyScale != null && bodyScale > 0
+          ? ((200.0 - bodyScale.clamp(80.0, 220.0).toDouble()) / 200.0)
+              .clamp(0.0, 0.6)
+          : 0.0;
+      final minBodyWidthFraction = allowDeepSquat
+          ? math.max(0.085, 0.09 - (compactness * 0.01)).toDouble()
+          : 0.14;
+      final minBodyWidth = frameWidth * minBodyWidthFraction;
       if (bodyWidth < minBodyWidth) return false;
 
       // Loosened: wider acceptable center band.
-      final minCenter = frameWidth * 0.22;
-      final maxCenter = frameWidth * 0.78;
+      final minCenter = allowDeepSquat ? frameWidth * 0.20 : frameWidth * 0.22;
+      final maxCenter = allowDeepSquat ? frameWidth * 0.80 : frameWidth * 0.78;
       return centerX > minCenter && centerX < maxCenter;
     }
 

@@ -160,9 +160,11 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
     final exerciseType = state.exerciseType;
     final isReadyForRep = result != null && result.isValid;
     final bodyAngles = _buildBodyAngles(result);
-    final feedback = result == null
-        ? 'Align your body inside the frame to begin analysis'
-        : FeedbackEngine.getMessage(result);
+    final feedback = state.isCalibrating
+      ? state.calibrationMessage
+      : result == null
+        ? FeedbackEngine.waitingMessage(exerciseType)
+        : FeedbackEngine.getMessage(result, exerciseType);
     final instruction = exerciseType.instruction;
     final title = exerciseType.title;
     final primaryAngleLabel = exerciseType.primaryAngleLabel;
@@ -281,8 +283,8 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
                 ),
                 const SizedBox(height: 8),
                 _InfoTile(
-                  label: 'Validation',
-                  value: result?.invalidReason ?? (result?.isValid == true ? 'Frame valid' : 'Waiting'),
+                  label: 'Setup',
+                  value: exerciseType.setupTip,
                 ),
                 if (result?.mistakes.isNotEmpty == true) ...[
                   const SizedBox(height: 8),

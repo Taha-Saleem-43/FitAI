@@ -49,6 +49,7 @@ class SquatRuntimeTuning {
   final double kneeUpAngle;
   final double hysteresis;
   final double motionGateMultiplier;
+  final double sessionScaleMultiplier;
   final double depthWarnLow;
   final double depthWarnHigh;
 
@@ -57,6 +58,7 @@ class SquatRuntimeTuning {
     required this.kneeUpAngle,
     required this.hysteresis,
     required this.motionGateMultiplier,
+    required this.sessionScaleMultiplier,
     required this.depthWarnLow,
     required this.depthWarnHigh,
   });
@@ -66,6 +68,7 @@ class SquatRuntimeTuning {
     kneeUpAngle: SquatThresholds.kneeUpAngle,
     hysteresis: SquatThresholds.hysteresis,
     motionGateMultiplier: 1.0,
+    sessionScaleMultiplier: 1.0,
     depthWarnLow: SquatThresholds.depthWarnLow,
     depthWarnHigh: SquatThresholds.depthWarnHigh,
   );
@@ -76,6 +79,7 @@ class SquatRuntimeTuning {
       kneeUpAngle: SquatThresholds.kneeUpAngle,
       hysteresis: SquatThresholds.hysteresis,
       motionGateMultiplier: 1.0,
+      sessionScaleMultiplier: 1.0,
       depthWarnLow: SquatThresholds.depthWarnLow,
       depthWarnHigh: SquatThresholds.depthWarnHigh,
     );
@@ -86,6 +90,7 @@ class SquatRuntimeTuning {
     double? kneeUpAngle,
     double? hysteresis,
     double? motionGateMultiplier,
+    double? sessionScaleMultiplier,
     double? depthWarnLow,
     double? depthWarnHigh,
   }) {
@@ -94,6 +99,7 @@ class SquatRuntimeTuning {
       kneeUpAngle: kneeUpAngle ?? this.kneeUpAngle,
       hysteresis: hysteresis ?? this.hysteresis,
       motionGateMultiplier: motionGateMultiplier ?? this.motionGateMultiplier,
+      sessionScaleMultiplier: sessionScaleMultiplier ?? this.sessionScaleMultiplier,
       depthWarnLow: depthWarnLow ?? this.depthWarnLow,
       depthWarnHigh: depthWarnHigh ?? this.depthWarnHigh,
     );
@@ -105,6 +111,7 @@ class PushupRuntimeTuning {
   final double elbowUpAngle;
   final double hysteresis;
   final double motionGateMultiplier;
+  final double sessionScaleMultiplier;
   final double bodyLineMinAngle;
 
   const PushupRuntimeTuning({
@@ -112,6 +119,7 @@ class PushupRuntimeTuning {
     required this.elbowUpAngle,
     required this.hysteresis,
     required this.motionGateMultiplier,
+    required this.sessionScaleMultiplier,
     required this.bodyLineMinAngle,
   });
 
@@ -120,6 +128,7 @@ class PushupRuntimeTuning {
     elbowUpAngle: PushupThresholds.elbowUpAngle,
     hysteresis: PushupThresholds.hysteresis,
     motionGateMultiplier: 1.0,
+    sessionScaleMultiplier: 1.0,
     bodyLineMinAngle: PushupThresholds.bodyLineMinAngle,
   );
 
@@ -129,6 +138,7 @@ class PushupRuntimeTuning {
       elbowUpAngle: PushupThresholds.elbowUpAngle,
       hysteresis: PushupThresholds.hysteresis,
       motionGateMultiplier: 1.0,
+      sessionScaleMultiplier: 1.0,
       bodyLineMinAngle: PushupThresholds.bodyLineMinAngle,
     );
   }
@@ -138,6 +148,7 @@ class PushupRuntimeTuning {
     double? elbowUpAngle,
     double? hysteresis,
     double? motionGateMultiplier,
+    double? sessionScaleMultiplier,
     double? bodyLineMinAngle,
   }) {
     return PushupRuntimeTuning(
@@ -145,6 +156,7 @@ class PushupRuntimeTuning {
       elbowUpAngle: elbowUpAngle ?? this.elbowUpAngle,
       hysteresis: hysteresis ?? this.hysteresis,
       motionGateMultiplier: motionGateMultiplier ?? this.motionGateMultiplier,
+      sessionScaleMultiplier: sessionScaleMultiplier ?? this.sessionScaleMultiplier,
       bodyLineMinAngle: bodyLineMinAngle ?? this.bodyLineMinAngle,
     );
   }
@@ -155,6 +167,7 @@ class LungeRuntimeTuning {
   final double kneeUpAngle;
   final double hysteresis;
   final double motionGateMultiplier;
+  final double sessionScaleMultiplier;
   final double backStraightMinAngle;
 
   const LungeRuntimeTuning({
@@ -162,6 +175,7 @@ class LungeRuntimeTuning {
     required this.kneeUpAngle,
     required this.hysteresis,
     required this.motionGateMultiplier,
+    required this.sessionScaleMultiplier,
     required this.backStraightMinAngle,
   });
 
@@ -170,6 +184,7 @@ class LungeRuntimeTuning {
     kneeUpAngle: LungeThresholds.kneeUpAngle,
     hysteresis: LungeThresholds.hysteresis,
     motionGateMultiplier: 1.0,
+    sessionScaleMultiplier: 1.0,
     backStraightMinAngle: LungeThresholds.backStraightMinAngle,
   );
 
@@ -179,6 +194,7 @@ class LungeRuntimeTuning {
       kneeUpAngle: LungeThresholds.kneeUpAngle,
       hysteresis: LungeThresholds.hysteresis,
       motionGateMultiplier: 1.0,
+      sessionScaleMultiplier: 1.0,
       backStraightMinAngle: LungeThresholds.backStraightMinAngle,
     );
   }
@@ -188,6 +204,7 @@ class LungeRuntimeTuning {
     double? kneeUpAngle,
     double? hysteresis,
     double? motionGateMultiplier,
+    double? sessionScaleMultiplier,
     double? backStraightMinAngle,
   }) {
     return LungeRuntimeTuning(
@@ -195,6 +212,7 @@ class LungeRuntimeTuning {
       kneeUpAngle: kneeUpAngle ?? this.kneeUpAngle,
       hysteresis: hysteresis ?? this.hysteresis,
       motionGateMultiplier: motionGateMultiplier ?? this.motionGateMultiplier,
+      sessionScaleMultiplier: sessionScaleMultiplier ?? this.sessionScaleMultiplier,
       backStraightMinAngle: backStraightMinAngle ?? this.backStraightMinAngle,
     );
   }
@@ -205,12 +223,14 @@ class PlankRuntimeTuning {
   final double bodyLineMaxAngle;
   final double maxHipDrift;
   final int holdMilestoneSeconds;
+  final double sessionScaleMultiplier;
 
   const PlankRuntimeTuning({
     required this.bodyLineMinAngle,
     required this.bodyLineMaxAngle,
     required this.maxHipDrift,
     required this.holdMilestoneSeconds,
+    required this.sessionScaleMultiplier,
   });
 
   static const PlankRuntimeTuning kDefaults = PlankRuntimeTuning(
@@ -218,6 +238,7 @@ class PlankRuntimeTuning {
     bodyLineMaxAngle: PlankThresholds.bodyLineMaxAngle,
     maxHipDrift: PlankThresholds.maxHipDrift,
     holdMilestoneSeconds: PlankThresholds.holdMilestoneSeconds,
+    sessionScaleMultiplier: 1.0,
   );
 
   factory PlankRuntimeTuning.defaults() {
@@ -226,6 +247,7 @@ class PlankRuntimeTuning {
       bodyLineMaxAngle: PlankThresholds.bodyLineMaxAngle,
       maxHipDrift: PlankThresholds.maxHipDrift,
       holdMilestoneSeconds: PlankThresholds.holdMilestoneSeconds,
+      sessionScaleMultiplier: 1.0,
     );
   }
 
@@ -234,12 +256,14 @@ class PlankRuntimeTuning {
     double? bodyLineMaxAngle,
     double? maxHipDrift,
     int? holdMilestoneSeconds,
+    double? sessionScaleMultiplier,
   }) {
     return PlankRuntimeTuning(
       bodyLineMinAngle: bodyLineMinAngle ?? this.bodyLineMinAngle,
       bodyLineMaxAngle: bodyLineMaxAngle ?? this.bodyLineMaxAngle,
       maxHipDrift: maxHipDrift ?? this.maxHipDrift,
       holdMilestoneSeconds: holdMilestoneSeconds ?? this.holdMilestoneSeconds,
+      sessionScaleMultiplier: sessionScaleMultiplier ?? this.sessionScaleMultiplier,
     );
   }
 }
