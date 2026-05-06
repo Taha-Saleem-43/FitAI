@@ -119,7 +119,4 @@ class PlankThresholds {
 
   /// Max frame-to-frame hip vertical drift allowed for "stable plank".
   static const double maxHipDrift = 8.0;
-
-  /// One hold milestone every N seconds.
-  static const int holdMilestoneSeconds = 10;
 }

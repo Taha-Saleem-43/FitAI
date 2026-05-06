@@ -152,7 +152,7 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
 
   void _syncCalibrationState() {
     state = state.copyWith(
-      isCalibrating: _calibration.isCollecting,
+      isCalibrating: _calibration.isVisibleToUser,
       calibrationMessage: _calibration.message,
       calibrationProgress: _calibration.progress,
     );
@@ -253,6 +253,30 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
         isLoading: false,
         isReady: false,
         error: 'Camera initialization failed: ${e.toString()}',
+      );
+    }
+  }
+
+  /// Switches between the front and back cameras.
+  Future<void> switchCamera() async {
+    if (state.isLoading || !_camera.canSwitchCamera) return;
+
+    final nextLensDirection =
+        _camera.currentLensDirection == CameraLensDirection.back
+            ? CameraLensDirection.front
+            : CameraLensDirection.back;
+
+    state = state.copyWith(isLoading: true, error: null);
+
+    try {
+      await _camera.initialize(preferredLensDirection: nextLensDirection);
+      state = state.copyWith(isLoading: false, isReady: true);
+      await _camera.startStream(_processFrame);
+    } catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        isReady: false,
+        error: 'Camera switch failed: ${e.toString()}',
       );
     }
   }
@@ -717,6 +741,8 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
 
   /// Returns the camera controller for the CameraPreview widget.
   CameraController? get cameraController => _camera.controller;
+  bool get canSwitchCamera => _camera.canSwitchCamera;
+  CameraLensDirection get cameraLensDirection => _camera.currentLensDirection;
 
   @override
   Future<void> dispose() async {

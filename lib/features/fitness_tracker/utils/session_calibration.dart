@@ -60,15 +60,6 @@ class CalibrationProfile {
     return (baseFraction * distanceFactor).clamp(0.10, 0.28);
   }
 
-  double tunedMotionMultiplier(double baseMultiplier) {
-    return (baseMultiplier * distanceFactor).clamp(0.70, 1.25);
-  }
-
-  bool get isSideViewLikely {
-    if (stanceWidthFraction == null) return true;
-    return stanceWidthFraction!.abs() >= 0.03;
-  }
-
   CalibrationProfile copyWith({
     double? bodyScale,
     double? bodyWidthFraction,
@@ -95,7 +86,7 @@ class CalibrationProfile {
 
 class SessionCalibrationController {
   static const int _minimumSamples = 8;
-  static const Duration _timeout = Duration(seconds: 2);
+  static const Duration _timeout = Duration(seconds: 5);
   static const double _bodyScaleTolerance = 0.12;
   static const double _widthTolerance = 0.15;
   static const double _heightTolerance = 0.15;
@@ -105,8 +96,10 @@ class SessionCalibrationController {
   ExerciseType? _exerciseType;
   final List<CalibrationObservation> _samples = [];
   DateTime? _startedAt;
+  DateTime? _lockedAt;
   CalibrationProfile? _profile;
   String _message = 'Calibrating your setup automatically...';
+  static const int _minimumVisibilityMs = 2000; // Keep calibration message visible for at least 2 seconds
 
   CalibrationPhase get phase => _phase;
   ExerciseType? get exerciseType => _exerciseType;
@@ -115,7 +108,20 @@ class SessionCalibrationController {
   int get sampleCount => _samples.length;
   double get progress => (_samples.length / _minimumSamples).clamp(0.0, 1.0);
   bool get isCollecting => _phase == CalibrationPhase.collecting;
-  bool get isLocked => _phase == CalibrationPhase.locked || _phase == CalibrationPhase.fallback;
+  bool get isLocked {
+    if (_phase == CalibrationPhase.idle) return false;
+    if (_phase == CalibrationPhase.collecting) return false;
+    return true;
+  }
+
+  bool get isVisibleToUser {
+    // Calibration message is visible while collecting OR within minimum hold time after lock
+    if (_phase == CalibrationPhase.collecting) return true;
+    if (_phase == CalibrationPhase.idle) return false;
+    if (_lockedAt == null) return true;
+    final elapsedMs = DateTime.now().difference(_lockedAt!).inMilliseconds;
+    return elapsedMs < _minimumVisibilityMs;
+  }
 
   void begin(ExerciseType exerciseType) {
     _exerciseType = exerciseType;
@@ -131,6 +137,7 @@ class SessionCalibrationController {
     _exerciseType = null;
     _samples.clear();
     _startedAt = null;
+    _lockedAt = null;
     _profile = null;
     _message = 'Calibrating your setup automatically...';
   }
@@ -200,6 +207,7 @@ class SessionCalibrationController {
   }
 
   void _lock({required bool fallback}) {
+    _lockedAt = DateTime.now();
     final average = _samples.isEmpty ? null : _average(_samples);
     _profile = average == null
         ? null
@@ -212,7 +220,7 @@ class SessionCalibrationController {
             centerYFraction: average.centerYFraction,
             stanceWidthFraction: average.stanceWidthFraction,
             sampleCount: _samples.length,
-            lockedAt: DateTime.now(),
+            lockedAt: _lockedAt!,
           );
     _phase = fallback ? CalibrationPhase.fallback : CalibrationPhase.locked;
     _message = fallback

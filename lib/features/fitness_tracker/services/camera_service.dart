@@ -11,27 +11,41 @@ import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 class CameraService {
   CameraController? _controller;
   bool _isStreaming = false;
+  List<CameraDescription> _availableCameras = const [];
+  CameraLensDirection _currentLensDirection = CameraLensDirection.back;
 
   CameraController? get controller => _controller;
   bool get isInitialized => _controller?.value.isInitialized ?? false;
   bool get isStreaming => _isStreaming;
-
-  /// Initializes the back camera at medium resolution.
-  /// Medium resolution (720p) balances ML Kit accuracy vs performance.
-  /// High resolution (1080p) causes frame processing lag on mid-range devices.
-  Future<void> initialize() async {
-    try {
-      final cameras = await availableCameras();
-      if (cameras.isEmpty) throw Exception('No cameras found on this device');
-
-      // Use back camera for exercise tracking (side view)
-      final backCamera = cameras.firstWhere(
-        (c) => c.lensDirection == CameraLensDirection.back,
-        orElse: () => cameras.first,
+  CameraLensDirection get currentLensDirection =>
+      _controller?.description.lensDirection ?? _currentLensDirection;
+  bool get canSwitchCamera => _availableCameras.any(
+        (camera) => camera.lensDirection != currentLensDirection,
       );
 
+  /// Initializes the preferred camera at medium resolution.
+  /// Medium resolution (720p) balances ML Kit accuracy vs performance.
+  /// High resolution (1080p) causes frame processing lag on mid-range devices.
+  Future<void> initialize({
+    CameraLensDirection preferredLensDirection = CameraLensDirection.back,
+  }) async {
+    try {
+      await stopStream();
+      await _controller?.dispose();
+      _controller = null;
+
+      final cameras = await availableCameras();
+      _availableCameras = cameras;
+      if (cameras.isEmpty) throw Exception('No cameras found on this device');
+
+      final selectedCamera = cameras.firstWhere(
+        (c) => c.lensDirection == preferredLensDirection,
+        orElse: () => cameras.first,
+      );
+      _currentLensDirection = selectedCamera.lensDirection;
+
       _controller = CameraController(
-        backCamera,
+        selectedCamera,
         ResolutionPreset.medium, // 720p — best balance for ML Kit
         enableAudio: false,       // no audio needed
         imageFormatGroup: ImageFormatGroup.nv21, // most stable for ML Kit on Android
@@ -43,6 +57,7 @@ class CameraService {
       // Ensure we don't keep a half-initialized controller around.
       await _controller?.dispose();
       _controller = null;
+      _availableCameras = const [];
       rethrow;
     }
   }
@@ -65,6 +80,17 @@ class CameraService {
     if (!_isStreaming) return;
     await _controller?.stopImageStream();
     _isStreaming = false;
+  }
+
+  /// Switches the camera to the opposite lens direction when available.
+  Future<void> switchCamera() async {
+    if (!canSwitchCamera) return;
+
+    final nextLensDirection = currentLensDirection == CameraLensDirection.back
+        ? CameraLensDirection.front
+        : CameraLensDirection.back;
+
+    await initialize(preferredLensDirection: nextLensDirection);
   }
 
   /// Returns the correct InputImageRotation for the current device.

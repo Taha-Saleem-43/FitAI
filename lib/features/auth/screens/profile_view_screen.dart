@@ -154,7 +154,7 @@ class ProfileViewScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12),
-                  color: colorScheme.primary.withValues(alpha: 0.05),
+                color: colorScheme.primary.withValues(alpha: 0.05),
                 border: Border.all(
                   color: colorScheme.primary.withValues(alpha: 0.2),
                 ),

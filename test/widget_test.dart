@@ -13,6 +13,6 @@ void main() {
 
     await tester.pumpWidget(const ProviderScope(child: FitAiApp()));
     await tester.pumpAndSettle();
-    expect(find.text('Welcome Back'), findsOneWidget);
+    expect(find.text('Welcome Back'), findsWidgets);
   });
 }

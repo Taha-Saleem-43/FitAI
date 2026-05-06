@@ -5,10 +5,9 @@ import '../utils/angle_calculator.dart';
 import '../utils/landmark_validator.dart';
 import 'base_analyser.dart';
 
-/// Plank-specific analyser with hold milestones.
+/// Plank-specific analyser with hold duration tracking.
 class PlankAnalyser extends BaseAnalyser {
   DateTime? _holdStartAt;
-  int _lastMilestoneCount = 0;
   int _invalidHoldFrames = 0;
   bool? _lockedUseLeftSide;
   PlankRuntimeTuning _tuning = PlankRuntimeTuning.defaults();
@@ -76,7 +75,6 @@ class PlankAnalyser extends BaseAnalyser {
       _invalidHoldFrames++;
       if (_invalidHoldFrames >= _holdResetGraceFrames) {
         _holdStartAt = null;
-        _lastMilestoneCount = repCount;
         _invalidHoldFrames = 0;
         _lockedUseLeftSide = null;
       }
@@ -89,14 +87,7 @@ class PlankAnalyser extends BaseAnalyser {
     if (isValidHoldFrame) {
       _holdStartAt ??= now;
       final elapsed = now.difference(_holdStartAt!).inSeconds;
-      final milestones = elapsed ~/ _tuning.holdMilestoneSeconds;
-      if (milestones > repCount) {
-        repCount = milestones;
-      }
-      if (repCount > _lastMilestoneCount) {
-        repCompleted = true;
-        _lastMilestoneCount = repCount;
-      }
+      repCount = elapsed;
     }
 
     currentFormScore = (100 - mistakes.length * 12).clamp(0, 100);
@@ -118,7 +109,6 @@ class PlankAnalyser extends BaseAnalyser {
   void reset() {
     super.reset();
     _holdStartAt = null;
-    _lastMilestoneCount = 0;
     _invalidHoldFrames = 0;
     _lockedUseLeftSide = null;
   }

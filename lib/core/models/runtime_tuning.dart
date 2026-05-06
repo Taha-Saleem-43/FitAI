@@ -222,14 +222,12 @@ class PlankRuntimeTuning {
   final double bodyLineMinAngle;
   final double bodyLineMaxAngle;
   final double maxHipDrift;
-  final int holdMilestoneSeconds;
   final double sessionScaleMultiplier;
 
   const PlankRuntimeTuning({
     required this.bodyLineMinAngle,
     required this.bodyLineMaxAngle,
     required this.maxHipDrift,
-    required this.holdMilestoneSeconds,
     required this.sessionScaleMultiplier,
   });
 
@@ -237,7 +235,6 @@ class PlankRuntimeTuning {
     bodyLineMinAngle: PlankThresholds.bodyLineMinAngle,
     bodyLineMaxAngle: PlankThresholds.bodyLineMaxAngle,
     maxHipDrift: PlankThresholds.maxHipDrift,
-    holdMilestoneSeconds: PlankThresholds.holdMilestoneSeconds,
     sessionScaleMultiplier: 1.0,
   );
 
@@ -246,7 +243,6 @@ class PlankRuntimeTuning {
       bodyLineMinAngle: PlankThresholds.bodyLineMinAngle,
       bodyLineMaxAngle: PlankThresholds.bodyLineMaxAngle,
       maxHipDrift: PlankThresholds.maxHipDrift,
-      holdMilestoneSeconds: PlankThresholds.holdMilestoneSeconds,
       sessionScaleMultiplier: 1.0,
     );
   }
@@ -255,14 +251,12 @@ class PlankRuntimeTuning {
     double? bodyLineMinAngle,
     double? bodyLineMaxAngle,
     double? maxHipDrift,
-    int? holdMilestoneSeconds,
     double? sessionScaleMultiplier,
   }) {
     return PlankRuntimeTuning(
       bodyLineMinAngle: bodyLineMinAngle ?? this.bodyLineMinAngle,
       bodyLineMaxAngle: bodyLineMaxAngle ?? this.bodyLineMaxAngle,
       maxHipDrift: maxHipDrift ?? this.maxHipDrift,
-      holdMilestoneSeconds: holdMilestoneSeconds ?? this.holdMilestoneSeconds,
       sessionScaleMultiplier: sessionScaleMultiplier ?? this.sessionScaleMultiplier,
     );
   }

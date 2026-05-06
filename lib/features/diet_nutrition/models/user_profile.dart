@@ -1,4 +1,3 @@
-
 class UserProfile {
   final int age;
   final String gender;
