@@ -60,6 +60,20 @@ flutter test
 flutter run
 ```
 
+## LLM Chatbot Setup
+
+The chatbot key must be passed to Flutter at launch time. A normal Windows environment variable is not read by `String.fromEnvironment`.
+
+Recommended local run command:
+
+```bash
+flutter run --dart-define=LLM_API_KEY=YOUR_GROQ_KEY --dart-define=LLM_BASE_URL=https://api.groq.com/openai/v1 --dart-define=LLM_MODEL=llama-3.1-8b-instant
+```
+
+In VS Code, edit `.vscode/launch.json` and replace `PUT_YOUR_GROQ_KEY_HERE` with your real key. Keep these values under `toolArgs`, not `args`, so VS Code passes them to `flutter run`. The most compatible shape is `"--dart-define"` followed by `"LLM_API_KEY=your_key"`. That file is ignored by Git so the key stays local.
+
+The app can also load the key at runtime from `assets/config/llm.env`. Use `assets/config/llm.example.env` as the template. The real `assets/config/llm.env` file is ignored by Git so it stays local, and this path works even if the app is launched without the VS Code debug config.
+
 ## Module Architecture
 
 The current implementation is a layered pipeline:

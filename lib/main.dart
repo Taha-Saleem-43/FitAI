@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:go_router/go_router.dart';
 
+import 'core/config/runtime_llm_config.dart';
 import 'core/models/exercise_type.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/providers/auth_provider.dart';
@@ -14,10 +15,12 @@ import 'features/auth/screens/profile_view_screen.dart';
 import 'features/auth/screens/signup_screen.dart';
 import 'features/diet_nutrition/hive_adapters.dart';
 import 'features/fitness_tracker/screens/exercise_selection_screen.dart';
+import 'features/chatbot/screens/context_chat_screen.dart';
 import 'features/fitness_tracker/screens/tracker_home_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await RuntimeLlmConfig.load();
   await Hive.initFlutter();
   HiveAdapters.registerAll();
   await Firebase.initializeApp();
@@ -32,7 +35,6 @@ class FitAiApp extends ConsumerWidget {
     final authState = ref.watch(authStateProvider);
     final authUser = authState.asData?.value;
     final isAuthLoading = authState.isLoading;
-    final isProfileComplete = authUser?.fullName != null;
 
     final router = GoRouter(
       initialLocation: '/splash',
@@ -73,6 +75,10 @@ class FitAiApp extends ConsumerWidget {
                 : null;
             return TrackerHomeScreen(initialExercise: exercise);
           },
+        ),
+        GoRoute(
+          path: '/ai-coach',
+          builder: (context, state) => const ContextChatScreen(),
         ),
       ],
       redirect: (context, state) {
