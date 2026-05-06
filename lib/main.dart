@@ -17,6 +17,7 @@ import 'features/fitness_tracker/providers/tracker_provider.dart';
 import 'features/fitness_tracker/utils/feedback_engine.dart';
 import 'features/diet_nutrition/hive_adapters.dart';
 import 'features/diet_nutrition/screens/meal_plan_screen.dart';
+import 'features/chatbot/screens/context_chat_screen.dart';
 import 'features/fitness_tracker/utils/preview_coordinate_mapper.dart';
 import 'features/fitness_tracker/widgets/pose_overlay_painter.dart';
 
@@ -68,6 +69,10 @@ class FitAiApp extends ConsumerWidget {
         GoRoute(
           path: '/',
           builder: (context, state) => const TrackerHomePage(),
+        ),
+        GoRoute(
+          path: '/ai-coach',
+          builder: (context, state) => const ContextChatScreen(),
         ),
       ],
       redirect: (context, state) {
@@ -179,6 +184,11 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
         ],
       ),
       drawer: _buildUserDrawer(context),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => context.push('/ai-coach'),
+        icon: const Icon(Icons.smart_toy_outlined),
+        label: const Text('AI Coach'),
+      ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -364,6 +374,14 @@ class _TrackerHomePageState extends ConsumerState<TrackerHomePage> {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const MealPlanScreen()),
               );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.smart_toy_outlined),
+            title: const Text('AI Coach'),
+            onTap: () {
+              Navigator.pop(context);
+              context.push('/ai-coach');
             },
           ),
           const Divider(),
