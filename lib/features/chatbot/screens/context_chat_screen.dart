@@ -23,12 +23,12 @@ class _ContextChatScreenState extends ConsumerState<ContextChatScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(chatbotProvider);
     final notifier = ref.read(chatbotProvider.notifier);
-    final offlineCoach = state.lastUsedRemoteLlm == false;
+    final llmApiIssue = state.lastUsedRemoteLlm == false;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Fitness AI Coach'),
-        bottom: offlineCoach
+        bottom: llmApiIssue
             ? PreferredSize(
                 preferredSize: const Size.fromHeight(40),
                 child: ColoredBox(
@@ -36,7 +36,7 @@ class _ContextChatScreenState extends ConsumerState<ContextChatScreen> {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
                     child: Text(
-                      'Offline coach (Groq did not return text). Repeating answers come from built-in templates — set a valid Groq key in app_secrets and check network/quota.',
+                      'LLM API issue: the app did not use offline coach templates. Check your API key, base URL, model, network, or quota.',
                       style: TextStyle(
                         fontSize: 11,
                         color: Theme.of(context).colorScheme.onErrorContainer,

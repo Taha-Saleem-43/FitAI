@@ -143,4 +143,28 @@ void main() {
       expect(reply.toLowerCase(), isNot(contains('limited history')));
     });
   });
+
+  group('buildContextPayload', () {
+    test('includes exact calories remaining for LLM nutrition replies', () {
+      final payload = svc.buildContextPayload(
+        baseContext(
+          profile: UserProfile(
+            age: 30,
+            gender: 'male',
+            heightCm: 180,
+            weightKg: 80,
+            activityLevel: 'moderate',
+            goal: 'maintenance',
+            region: 'generic',
+            dietType: 'balanced',
+          ),
+        ),
+      );
+
+      expect(
+        payload['calories_remaining'],
+        payload['calorie_target'] - payload['calorie_intake'],
+      );
+    });
+  });
 }

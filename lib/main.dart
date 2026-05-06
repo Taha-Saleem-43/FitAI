@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:go_router/go_router.dart';
 
+import 'core/config/runtime_llm_config.dart';
 import 'core/models/analysis_result.dart';
 import 'core/models/exercise_type.dart';
 import 'features/auth/providers/auth_provider.dart';
@@ -23,6 +24,7 @@ import 'features/fitness_tracker/widgets/pose_overlay_painter.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await RuntimeLlmConfig.load();
   await Hive.initFlutter();
   HiveAdapters.registerAll();
   await Firebase.initializeApp();

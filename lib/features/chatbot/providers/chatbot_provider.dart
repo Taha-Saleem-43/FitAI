@@ -86,10 +86,6 @@ class ChatbotNotifier extends StateNotifier<ChatbotState> {
       mealLogCount: mealLogs.length,
     );
 
-    final fallbackReply = _coachService.generateFallbackReply(
-      userMessage: text,
-      context: context,
-    );
     final structuredContext = _coachService.buildContextPayload(context);
     final intentHint = _coachService.classifyIntent(text);
     final priorTurns = _priorTurnsForLlm(
@@ -102,7 +98,6 @@ class ChatbotNotifier extends StateNotifier<ChatbotState> {
       intentHint: intentHint,
       priorMessages: priorTurns,
       sessionMeta: sessionMeta,
-      fallbackReply: fallbackReply,
     );
 
     state = state.copyWith(
@@ -126,7 +121,7 @@ class ChatbotNotifier extends StateNotifier<ChatbotState> {
       final m = messagesBeforeUserSend[i];
       if (m.role == ChatRole.coach) {
         final t = m.text.trim();
-        snippet = t.length > 220 ? '${t.substring(0, 220)}…' : t;
+        snippet = t.length > 220 ? '${t.substring(0, 220)}...' : t;
         break;
       }
     }

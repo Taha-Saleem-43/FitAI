@@ -54,6 +54,7 @@ class ContextCoachService {
 
   Map<String, dynamic> buildContextPayload(CoachContext context) {
     final data = buildDynamicUserData(context);
+    final caloriesRemaining = data.calorieTarget - data.calorieIntake;
     return {
       'fitness_level': data.fitnessLevel,
       'goals': data.goals,
@@ -63,6 +64,7 @@ class ContextCoachService {
       'pose_feedback': data.poseFeedback,
       'calorie_intake': data.calorieIntake,
       'calorie_target': data.calorieTarget,
+      'calories_remaining': caloriesRemaining,
       'streak': data.streak,
       'activity_streak': data.streak,
       'injuries_or_limitations': data.injuriesOrLimitations,

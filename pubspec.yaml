@@ -48,5 +48,6 @@ flutter:
   assets:
     - assets/images/
     - assets/animations/
+    - assets/config/
     - lib/features/diet_nutrition/data/fitai_food_database.json
     - lib/features/diet_nutrition/data/fitai_meal_combinations.json
