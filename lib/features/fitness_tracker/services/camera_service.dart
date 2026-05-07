@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 
 /// Manages the device camera lifecycle.
-/// Opens the back camera, starts the image stream,
+/// Opens the selected camera, starts the image stream,
 /// and provides the correct rotation for ML Kit.
 ///
 /// Lifecycle:
@@ -29,37 +29,29 @@ class CameraService {
   Future<void> initialize({
     CameraLensDirection preferredLensDirection = CameraLensDirection.back,
   }) async {
-    try {
-      await stopStream();
-      await _controller?.dispose();
-      _controller = null;
+    await stopStream();
+    await _controller?.dispose();
+    _controller = null;
 
-      final cameras = await availableCameras();
-      _availableCameras = cameras;
-      if (cameras.isEmpty) throw Exception('No cameras found on this device');
+    final cameras = await availableCameras();
+    _availableCameras = cameras;
+    if (cameras.isEmpty) throw Exception('No cameras found on this device');
 
-      final selectedCamera = cameras.firstWhere(
-        (c) => c.lensDirection == preferredLensDirection,
-        orElse: () => cameras.first,
-      );
-      _currentLensDirection = selectedCamera.lensDirection;
+    final selectedCamera = cameras.firstWhere(
+      (c) => c.lensDirection == preferredLensDirection,
+      orElse: () => cameras.first,
+    );
+    _currentLensDirection = selectedCamera.lensDirection;
 
-      _controller = CameraController(
-        selectedCamera,
-        ResolutionPreset.medium, // 720p — best balance for ML Kit
-        enableAudio: false,       // no audio needed
-        imageFormatGroup: ImageFormatGroup.nv21, // most stable for ML Kit on Android
-      );
+    _controller = CameraController(
+      selectedCamera,
+      ResolutionPreset.medium, // 720p — best balance for ML Kit
+      enableAudio: false,       // no audio needed
+      imageFormatGroup: ImageFormatGroup.nv21, // most stable for ML Kit on Android
+    );
 
-      await _controller!.initialize();
-      await _controller!.lockCaptureOrientation(DeviceOrientation.portraitUp);
-    } catch (_) {
-      // Ensure we don't keep a half-initialized controller around.
-      await _controller?.dispose();
-      _controller = null;
-      _availableCameras = const [];
-      rethrow;
-    }
+    await _controller!.initialize();
+    await _controller!.lockCaptureOrientation(DeviceOrientation.portraitUp);
   }
 
   /// Starts the image stream and calls [onFrame] for each frame.
@@ -80,17 +72,6 @@ class CameraService {
     if (!_isStreaming) return;
     await _controller?.stopImageStream();
     _isStreaming = false;
-  }
-
-  /// Switches the camera to the opposite lens direction when available.
-  Future<void> switchCamera() async {
-    if (!canSwitchCamera) return;
-
-    final nextLensDirection = currentLensDirection == CameraLensDirection.back
-        ? CameraLensDirection.front
-        : CameraLensDirection.back;
-
-    await initialize(preferredLensDirection: nextLensDirection);
   }
 
   /// Returns the correct InputImageRotation for the current device.
