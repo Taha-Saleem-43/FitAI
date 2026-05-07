@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../chatbot/widgets/chatbot_fab.dart';
 import '../models/food_item.dart';
 import '../models/meal.dart';
 import '../providers/diet_provider.dart';
@@ -112,6 +113,8 @@ class MealPlanScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Today\'s Plan')),
+      floatingActionButton: const ChatbotFab(),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       body: state.isLoading
           ? const Center(child: CircularProgressIndicator())
           : state.plan == null

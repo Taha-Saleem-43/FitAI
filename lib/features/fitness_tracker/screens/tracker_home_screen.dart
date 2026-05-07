@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/models/analysis_result.dart';
 import '../../../core/models/exercise_type.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../chatbot/widgets/chatbot_fab.dart';
 import '../providers/tracker_provider.dart';
 import '../utils/feedback_engine.dart';
 import '../utils/preview_coordinate_mapper.dart';
@@ -53,6 +54,8 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      floatingActionButton: const ChatbotFab(),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),

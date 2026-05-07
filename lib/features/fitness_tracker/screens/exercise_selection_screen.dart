@@ -6,6 +6,7 @@ import 'package:video_player/video_player.dart';
 import '../../../core/models/exercise_type.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../chatbot/widgets/chatbot_fab.dart';
 import '../../diet_nutrition/screens/meal_plan_screen.dart';
 import '../widgets/demo_video_player.dart';
 
@@ -92,6 +93,8 @@ class _ExerciseSelectionScreenState
           ],
         ),
       ),
+      floatingActionButton: const ChatbotFab(),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
     );
   }
 
