@@ -109,6 +109,19 @@ class FeedbackEngine {
         return score >= 80
             ? 'Hold a straight line and keep breathing'
             : 'Tighten your core and level your hips';
+      case ExerciseType.kneeRaise:
+        switch (phase) {
+          case 'Ready':
+            return 'Stand tall and prepare to lift one knee';
+          case 'Raising':
+            return 'Drive the knee up while keeping your torso upright';
+          case 'Top':
+            return 'Great height — lower with control';
+          case 'Lowering':
+            return 'Return to the floor and alternate sides';
+          default:
+            return 'Lift one knee at a time with control';
+        }
     }
   }
 

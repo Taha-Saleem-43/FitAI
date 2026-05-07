@@ -13,6 +13,7 @@ import '../analysers/pushup_analyser.dart';
 import '../analysers/squat_analyser.dart';
 import '../analysers/lunge_analyser.dart';
 import '../analysers/plank_analyser.dart';
+import '../analysers/knee_raise_analyser.dart';
 import '../utils/landmark_validator.dart';
 import '../utils/preview_coordinate_mapper.dart';
 import '../utils/skeleton_bounding_box.dart';
@@ -183,10 +184,18 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
           ),
         ),
       );
-    } else {
+    } else if (state.exerciseType == ExerciseType.plank) {
       state = state.copyWith(
         runtimeTuning: state.runtimeTuning.copyWith(
           plank: state.runtimeTuning.plank.copyWith(
+            sessionScaleMultiplier: 1.0,
+          ),
+        ),
+      );
+    } else if (state.exerciseType == ExerciseType.kneeRaise) {
+      state = state.copyWith(
+        runtimeTuning: state.runtimeTuning.copyWith(
+          kneeRaise: state.runtimeTuning.kneeRaise.copyWith(
             sessionScaleMultiplier: 1.0,
           ),
         ),
@@ -220,10 +229,18 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
           ),
         ),
       );
-    } else {
+    } else if (state.exerciseType == ExerciseType.plank) {
       state = state.copyWith(
         runtimeTuning: state.runtimeTuning.copyWith(
           plank: state.runtimeTuning.plank.copyWith(
+            sessionScaleMultiplier: profile.sessionScaleMultiplier,
+          ),
+        ),
+      );
+    } else if (state.exerciseType == ExerciseType.kneeRaise) {
+      state = state.copyWith(
+        runtimeTuning: state.runtimeTuning.copyWith(
+          kneeRaise: state.runtimeTuning.kneeRaise.copyWith(
             sessionScaleMultiplier: profile.sessionScaleMultiplier,
           ),
         ),
@@ -756,6 +773,12 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     _applyTuningToCurrentAnalyser();
   }
 
+  void updateKneeRaiseTuning(KneeRaiseRuntimeTuning tuning) {
+    final runtime = state.runtimeTuning.copyWith(kneeRaise: tuning);
+    state = state.copyWith(runtimeTuning: runtime);
+    _applyTuningToCurrentAnalyser();
+  }
+
   void resetCurrentExerciseTuning() {
     switch (state.exerciseType) {
       case ExerciseType.squat:
@@ -766,6 +789,8 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
         updateLungeTuning(LungeRuntimeTuning.kDefaults);
       case ExerciseType.plank:
         updatePlankTuning(PlankRuntimeTuning.kDefaults);
+      case ExerciseType.kneeRaise:
+        updateKneeRaiseTuning(KneeRaiseRuntimeTuning.kDefaults);
     }
   }
 
@@ -779,6 +804,8 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
         return LungeAnalyser();
       case ExerciseType.plank:
         return PlankAnalyser();
+      case ExerciseType.kneeRaise:
+        return KneeRaiseAnalyser();
     }
   }
 
@@ -792,6 +819,8 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       (_analyser as LungeAnalyser).setTuning(tuning.lunge);
     } else if (_analyser is PlankAnalyser) {
       (_analyser as PlankAnalyser).setTuning(tuning.plank);
+    } else if (_analyser is KneeRaiseAnalyser) {
+      (_analyser as KneeRaiseAnalyser).setTuning(tuning.kneeRaise);
     }
   }
 

@@ -5,6 +5,7 @@ enum ExerciseType {
   pushup,
   lunge,
   plank,
+  kneeRaise,
 }
 
 extension ExerciseTypeX on ExerciseType {
@@ -18,6 +19,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'Lunge';
       case ExerciseType.plank:
         return 'Plank';
+      case ExerciseType.kneeRaise:
+        return 'Standing Knee Raise';
     }
   }
 
@@ -31,6 +34,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'FitAI Lunge Tracker';
       case ExerciseType.plank:
         return 'FitAI Plank Tracker';
+      case ExerciseType.kneeRaise:
+        return 'FitAI Knee Raise Tracker';
     }
   }
 
@@ -44,6 +49,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'Phone placement: side view, full body visible, keep one leg clearly forward';
       case ExerciseType.plank:
         return 'Phone placement: side view at floor height, keep shoulders, hips, and ankles visible';
+      case ExerciseType.kneeRaise:
+        return 'Phone placement: front or slight side view, keep hips and knees visible';
     }
   }
 
@@ -57,6 +64,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'Side view, keep the lead leg clear and stay centered';
       case ExerciseType.plank:
         return 'Side view at floor height, shoulders hips ankles visible';
+      case ExerciseType.kneeRaise:
+        return 'Front view, keep torso upright and raise one knee at a time';
     }
   }
 
@@ -70,6 +79,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'Lead Knee Angle';
       case ExerciseType.plank:
         return 'Body Line Angle';
+      case ExerciseType.kneeRaise:
+        return 'Knee Lift';
     }
   }
 
@@ -84,6 +95,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'assets/videos/lunge.mp4';
       case ExerciseType.plank:
         return 'assets/videos/plank.mp4';
+      case ExerciseType.kneeRaise:
+        return 'assets/videos/Knee_Raise_Excercise.mp4';
     }
   }
 
@@ -97,6 +110,8 @@ extension ExerciseTypeX on ExerciseType {
         return Icons.directions_walk;
       case ExerciseType.plank:
         return Icons.accessibility_new;
+      case ExerciseType.kneeRaise:
+        return Icons.directions_run;
     }
   }
 
@@ -110,6 +125,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'Unilateral strength • Quads & glutes';
       case ExerciseType.plank:
         return 'Core stability • Full-body isometric';
+      case ExerciseType.kneeRaise:
+        return 'Core & hip flexors • Low-impact cardio';
     }
   }
 
@@ -123,6 +140,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'A single-leg strength exercise that builds balance, coordination, and unilateral leg power. Lunges expose and correct side-to-side imbalances that bilateral lifts hide.';
       case ExerciseType.plank:
         return 'An isometric core hold that engages your abs, lower back, glutes, and shoulders all at once. The plank trains the deep stabilizers that protect your spine.';
+      case ExerciseType.kneeRaise:
+        return 'A simple standing movement that builds hip flexor and core strength while improving balance. Knee raises are beginner-friendly and easy to perform in small spaces.';
     }
   }
 
@@ -160,6 +179,14 @@ extension ExerciseTypeX on ExerciseType {
           'Form a straight line from head to heels — squeeze glutes, brace core.',
           'Keep your neck neutral by gazing slightly ahead of your hands.',
           'Breathe steadily and hold the position — don\'t let your hips drop or pike.',
+        ];
+      case ExerciseType.kneeRaise:
+        return const [
+          'Stand tall with feet hip-width apart and keep your chest lifted.',
+          'Brace your core and shift weight onto one leg.',
+          'Raise the opposite knee to about hip height with control.',
+          'Lower the knee back down gently without leaning backward.',
+          'Alternate sides and maintain a steady rhythm.',
         ];
     }
   }

@@ -205,9 +205,13 @@ class PlankAnalyser extends BaseAnalyser {
   int _rawFormScore(List<String> mistakes) {
     var penalty = 0;
     for (final m in mistakes) {
-      if (m.contains('sag'))      penalty += _sagPenalty;
-      else if (m.contains('pik')) penalty += _pikePenalty;
-      else                        penalty += _driftPenalty;
+      if (m.contains('sag')) {
+        penalty += _sagPenalty;
+      } else if (m.contains('pik')) {
+        penalty += _pikePenalty;
+      } else {
+        penalty += _driftPenalty;
+      }
     }
     return (100 - penalty).clamp(0, 100);
   }

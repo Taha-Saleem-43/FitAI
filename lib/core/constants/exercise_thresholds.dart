@@ -120,3 +120,21 @@ class PlankThresholds {
   /// Max frame-to-frame hip vertical drift allowed for "stable plank".
   static const double maxHipDrift = 8.0;
 }
+
+class KneeRaiseThresholds {
+  /// Minimum confidence score for knee-raise landmarks.
+  static const double landmarkMinConfidence = 0.35;
+
+  /// Minimum normalized knee lift above the hip (relative to body scale)
+  /// to consider the "up" position reached.
+  static const double raiseUpDistance = 0.26;
+
+  /// Maximum normalized knee lift to treat as "down/reset" position.
+  static const double raiseDownDistance = 0.10;
+
+  /// Dead zone around transitions to reduce wobble-based state flips.
+  static const double hysteresis = 0.03;
+
+  /// Minimum hip Y movement (pixels) used by motion gate.
+  static const double motionThreshold = 1.5;
+}

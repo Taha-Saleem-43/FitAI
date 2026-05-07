@@ -5,12 +5,14 @@ class RuntimeTuning {
   final PushupRuntimeTuning pushup;
   final LungeRuntimeTuning lunge;
   final PlankRuntimeTuning plank;
+  final KneeRaiseRuntimeTuning kneeRaise;
 
   const RuntimeTuning({
     required this.squat,
     required this.pushup,
     required this.lunge,
     required this.plank,
+    required this.kneeRaise,
   });
 
   static const RuntimeTuning kDefaults = RuntimeTuning(
@@ -18,6 +20,7 @@ class RuntimeTuning {
     pushup: PushupRuntimeTuning.kDefaults,
     lunge: LungeRuntimeTuning.kDefaults,
     plank: PlankRuntimeTuning.kDefaults,
+    kneeRaise: KneeRaiseRuntimeTuning.kDefaults,
   );
 
   factory RuntimeTuning.defaults() {
@@ -26,6 +29,7 @@ class RuntimeTuning {
       pushup: PushupRuntimeTuning.defaults(),
       lunge: LungeRuntimeTuning.defaults(),
       plank: PlankRuntimeTuning.defaults(),
+      kneeRaise: KneeRaiseRuntimeTuning.defaults(),
     );
   }
 
@@ -34,12 +38,14 @@ class RuntimeTuning {
     PushupRuntimeTuning? pushup,
     LungeRuntimeTuning? lunge,
     PlankRuntimeTuning? plank,
+    KneeRaiseRuntimeTuning? kneeRaise,
   }) {
     return RuntimeTuning(
       squat: squat ?? this.squat,
       pushup: pushup ?? this.pushup,
       lunge: lunge ?? this.lunge,
       plank: plank ?? this.plank,
+      kneeRaise: kneeRaise ?? this.kneeRaise,
     );
   }
 }
@@ -258,6 +264,63 @@ class PlankRuntimeTuning {
       bodyLineMaxAngle: bodyLineMaxAngle ?? this.bodyLineMaxAngle,
       maxHipDrift: maxHipDrift ?? this.maxHipDrift,
       sessionScaleMultiplier: sessionScaleMultiplier ?? this.sessionScaleMultiplier,
+    );
+  }
+}
+
+class KneeRaiseRuntimeTuning {
+  final double raiseUpDistance;
+  final double raiseDownDistance;
+  final double hysteresis;
+  final double motionGateMultiplier;
+  final double sessionScaleMultiplier;
+  final double maxAnkleLateralDeviation;
+
+  const KneeRaiseRuntimeTuning({
+    required this.raiseUpDistance,
+    required this.raiseDownDistance,
+    required this.hysteresis,
+    required this.motionGateMultiplier,
+    required this.sessionScaleMultiplier,
+    required this.maxAnkleLateralDeviation,
+  });
+
+  static const KneeRaiseRuntimeTuning kDefaults = KneeRaiseRuntimeTuning(
+    raiseUpDistance: KneeRaiseThresholds.raiseUpDistance,
+    raiseDownDistance: KneeRaiseThresholds.raiseDownDistance,
+    hysteresis: KneeRaiseThresholds.hysteresis,
+    motionGateMultiplier: 1.0,
+    sessionScaleMultiplier: 1.0,
+    maxAnkleLateralDeviation: 0.18,
+  );
+
+  factory KneeRaiseRuntimeTuning.defaults() {
+    return const KneeRaiseRuntimeTuning(
+      raiseUpDistance: KneeRaiseThresholds.raiseUpDistance,
+      raiseDownDistance: KneeRaiseThresholds.raiseDownDistance,
+      hysteresis: KneeRaiseThresholds.hysteresis,
+      motionGateMultiplier: 1.0,
+      sessionScaleMultiplier: 1.0,
+      maxAnkleLateralDeviation: 0.18,
+    );
+  }
+
+  KneeRaiseRuntimeTuning copyWith({
+    double? raiseUpDistance,
+    double? raiseDownDistance,
+    double? hysteresis,
+    double? motionGateMultiplier,
+    double? sessionScaleMultiplier,
+    double? maxAnkleLateralDeviation,
+  }) {
+    return KneeRaiseRuntimeTuning(
+      raiseUpDistance: raiseUpDistance ?? this.raiseUpDistance,
+      raiseDownDistance: raiseDownDistance ?? this.raiseDownDistance,
+      hysteresis: hysteresis ?? this.hysteresis,
+      motionGateMultiplier: motionGateMultiplier ?? this.motionGateMultiplier,
+      sessionScaleMultiplier: sessionScaleMultiplier ?? this.sessionScaleMultiplier,
+      maxAnkleLateralDeviation:
+          maxAnkleLateralDeviation ?? this.maxAnkleLateralDeviation,
     );
   }
 }

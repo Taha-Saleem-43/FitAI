@@ -286,6 +286,27 @@ class LandmarkValidator {
     return true;
   }
 
+  /// Returns true only if standing knee-raise landmarks are present/reliable.
+  static bool isKneeRaiseFrameValid(
+    Map<PoseLandmarkType, PoseLandmark> landmarks,
+  ) {
+    const required = [
+      PoseLandmarkType.leftHip,
+      PoseLandmarkType.rightHip,
+      PoseLandmarkType.leftKnee,
+      PoseLandmarkType.rightKnee,
+      PoseLandmarkType.leftAnkle,
+      PoseLandmarkType.rightAnkle,
+    ];
+
+    for (final type in required) {
+      final lm = landmarks[type];
+      if (lm == null) return false;
+      if (lm.likelihood < KneeRaiseThresholds.landmarkMinConfidence) return false;
+    }
+    return true;
+  }
+
   /// Full body check used on the camera setup screen
   /// before the session starts.
   static bool isFullBodyVisible(
