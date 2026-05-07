@@ -6,19 +6,61 @@ import '../utils/landmark_validator.dart';
 import 'base_analyser.dart';
 
 /// Plank-specific analyser with timer-based form feedback.
-/// Every 10 seconds of holding counts as 1 rep.
-/// User sets a timer, does the plank, and receives continuous form feedback.
+/// Every [_secondsPerRep] seconds of valid holding counts as 1 rep.
+///
+/// Design notes:
+/// - Side is locked on the first valid frame (whichever side has higher
+///   landmark confidence) and held for the entire hold to avoid mid-hold
+///   flips caused by confidence fluctuations.
+/// - Hold time only accumulates on valid frames; pose-lost frames pause
+///   the timer and fully reset bookkeeping so the next entry starts fresh.
+/// - Form score is exponentially smoothed to prevent per-frame jitter from
+///   flickering the UI, but uses a responsive alpha so feedback is timely.
+/// - Hip drift is measured against the previous *smoothed* hip-Y value
+///   (via BaseAnalyser.smoothMotion) and is cleared on pose-lost to prevent
+///   a spurious spike on re-entry.
 class PlankAnalyser extends BaseAnalyser {
+  /// Which side was chosen on the first valid frame of the current hold.
   bool? _lockedUseLeftSide;
+
+  /// How many 10-second intervals have already been reported as reps.
   int _lastReportedRep = 0;
+
+  /// EMA-smoothed form score for the current hold.
   double _smoothedFormScore = 100.0;
+
+  /// Total reps completed across the entire session (never decremented).
   int _repCounter = 0;
+
+  /// Valid-frame-only accumulated hold duration.
   Duration _accumulatedHold = Duration.zero;
+
+  /// Timestamp of the last frame that passed landmark validation.
   DateTime? _lastValidAt;
+
+  /// Whether this is the very first valid frame of a new hold.
+  /// Used to seed the EMA without lag on hold start.
+  bool _isFirstValidFrame = true;
+
+  /// Smoothed hip-Y from the previous valid frame, used for drift detection.
+  /// Kept separately from [previousHipY] (BaseAnalyser) so it can be
+  /// explicitly cleared on pose-lost without affecting other signals.
+  double _prevSmoothedHipY = 0.0;
+
   PlankRuntimeTuning _tuning = PlankRuntimeTuning.defaults();
 
+  /// Every 10 seconds of valid hold = 1 rep.
   static const int _secondsPerRep = 10;
-  static const double _formScoreSmoothingAlpha = 0.16;
+
+  /// EMA alpha for form-score smoothing.
+  /// 0.25 gives a ~4-frame lag at 30 fps — responsive enough for real-time
+  /// feedback while still suppressing single-frame noise.
+  static const double _formScoreSmoothingAlpha = 0.25;
+
+  /// Per-mistake score penalties (heavier penalty = more critical mistake).
+  static const int _sagPenalty = 25;       // hips sagging — injury risk
+  static const int _pikePenalty = 20;      // hips piked — less dangerous
+  static const int _driftPenalty = 15;     // hip bouncing — instability
 
   void setTuning(PlankRuntimeTuning tuning) {
     _tuning = tuning;
@@ -29,11 +71,11 @@ class PlankAnalyser extends BaseAnalyser {
     final map = toMap(landmarks);
 
     if (!LandmarkValidator.isPlankFrameValid(map)) {
-      // Pose lost: pause and reset only the timer bookkeeping.
-      // Keep the session rep counter visible until explicit reset.
-      _accumulatedHold = Duration.zero;
-      _lastValidAt = null;
-      _lastReportedRep = 0;
+      // Pose lost — pause the hold timer and reset all per-hold state so the
+      // next valid frame starts completely fresh.  Clearing _prevSmoothedHipY
+      // prevents a spurious drift spike on re-entry (the first valid frame
+      // after a gap would otherwise compare against a stale hip position).
+      _resetHoldState();
       repCount = _repCounter;
       return AnalysisResult.invalid(
         repCount: _repCounter,
@@ -41,36 +83,50 @@ class PlankAnalyser extends BaseAnalyser {
       );
     }
 
-    final leftShoulder = map[PoseLandmarkType.leftShoulder]!;
+    // ── Landmark extraction ───────────────────────────────────────────────
+    final leftShoulder  = map[PoseLandmarkType.leftShoulder]!;
     final rightShoulder = map[PoseLandmarkType.rightShoulder]!;
-    final leftHip = map[PoseLandmarkType.leftHip]!;
-    final rightHip = map[PoseLandmarkType.rightHip]!;
-    final leftAnkle = map[PoseLandmarkType.leftAnkle]!;
-    final rightAnkle = map[PoseLandmarkType.rightAnkle]!;
+    final leftHip       = map[PoseLandmarkType.leftHip]!;
+    final rightHip      = map[PoseLandmarkType.rightHip]!;
+    final leftAnkle     = map[PoseLandmarkType.leftAnkle]!;
+    final rightAnkle    = map[PoseLandmarkType.rightAnkle]!;
 
-    _lockedUseLeftSide ??= (leftShoulder.likelihood + leftHip.likelihood + leftAnkle.likelihood) >=
-      (rightShoulder.likelihood + rightHip.likelihood + rightAnkle.likelihood);
+    // Lock the preferred side once per hold based on landmark confidence.
+    // Locking prevents mid-hold side flips when one side briefly dips below
+    // the other in confidence (common when the user shifts slightly).
+    _lockedUseLeftSide ??=
+        (leftShoulder.likelihood + leftHip.likelihood + leftAnkle.likelihood) >=
+        (rightShoulder.likelihood + rightHip.likelihood + rightAnkle.likelihood);
+
     final useLeftSide = _lockedUseLeftSide!;
     final shoulder = useLeftSide ? leftShoulder : rightShoulder;
-    final hip = useLeftSide ? leftHip : rightHip;
-    final ankle = useLeftSide ? leftAnkle : rightAnkle;
+    final hip      = useLeftSide ? leftHip      : rightHip;
+    final ankle    = useLeftSide ? leftAnkle    : rightAnkle;
 
+    // ── Body-line angle (shoulder → hip → ankle) ──────────────────────────
+    // A perfect plank is ~170–180°.  Sagging hips produce a lower angle;
+    // piked hips produce a higher angle (but AngleCalculator always returns
+    // 0–180°, so the effective pike threshold must be ≤ 180°).
     final rawBodyLineAngle = AngleCalculator.fromCoordinates(
-      ax: shoulder.x,
-      ay: shoulder.y,
-      bx: hip.x,
-      by: hip.y,
-      cx: ankle.x,
-      cy: ankle.y,
+      ax: shoulder.x, ay: shoulder.y,
+      bx: hip.x,      by: hip.y,
+      cx: ankle.x,    cy: ankle.y,
     );
     final bodyLineAngle = smoothAngle('plank.bodyLineAngle', rawBodyLineAngle);
 
-    final avgHipY = smoothMotion('plank.avgHipY', (leftHip.y + rightHip.y) / 2);
-    final hipDrift = previousHipY == 0 ? 0.0 : (avgHipY - previousHipY).abs();
-    previousHipY = avgHipY;
+    // ── Hip drift (frame-to-frame vertical instability) ───────────────────
+    // Smoothed hip-Y is compared against the previous frame's smoothed value.
+    // On the first valid frame of a hold _prevSmoothedHipY is 0, so we skip
+    // the drift check to avoid a false positive.
+    final smoothedHipY = smoothMotion('plank.avgHipY', (leftHip.y + rightHip.y) / 2);
+    final hipDrift = _isFirstValidFrame
+        ? 0.0
+        : (smoothedHipY - _prevSmoothedHipY).abs();
+    _prevSmoothedHipY = smoothedHipY;
 
-    // Collect form feedback for the user during the hold.
+    // ── Form feedback ─────────────────────────────────────────────────────
     final mistakes = <String>[];
+
     if (bodyLineAngle < _tuning.bodyLineMinAngle) {
       mistakes.add('Lift your hips — avoid lower-back sag');
     } else if (bodyLineAngle > _tuning.bodyLineMaxAngle) {
@@ -81,47 +137,54 @@ class PlankAnalyser extends BaseAnalyser {
       mistakes.add('Keep your hips stable and avoid bouncing');
     }
 
-    // Track hold time only while we have valid landmarks and count every
-    // 10 seconds as 1 rep. Accumulate only during valid frames so brief
-    // non-detections do not advance the hold timer.
+    // ── Hold-time accumulation ────────────────────────────────────────────
+    // Delta is zero on the first valid frame (_lastValidAt == null → prevAt = now),
+    // which is intentional: we don't want to credit time for the gap before
+    // the user stepped into frame.
     final now = DateTime.now();
-    final isNewHold = _lastValidAt == null && _accumulatedHold == Duration.zero;
     final prevValidAt = _lastValidAt ?? now;
     final delta = now.difference(prevValidAt);
     _accumulatedHold += delta;
     _lastValidAt = now;
 
-    // Every 10 seconds = 1 rep completed based on accumulated valid hold time.
+    // ── Rep counting (every _secondsPerRep seconds = 1 rep) ───────────────
     final intervalCount = _accumulatedHold.inSeconds ~/ _secondsPerRep;
     var repCompleted = false;
     if (intervalCount > _lastReportedRep) {
-      // increment static rep counter by number of newly completed intervals
       final newlyCompleted = intervalCount - _lastReportedRep;
       _repCounter += newlyCompleted;
       _lastReportedRep = intervalCount;
       repCount = _repCounter;
       repCompleted = true;
-      // record score for the rep(s) using current raw form score
-      recordRepScore((100 - mistakes.length * 15).clamp(0, 100));
+      recordRepScore(_rawFormScore(mistakes));
     }
 
-    // Form score reflects current hold quality with exponential smoothing to prevent jitter.
-    final rawFormScore = (100 - mistakes.length * 15).clamp(0, 100).toDouble();
-    if (isNewHold) {
-      // Initialize smoothed score to raw score on first valid frame of hold.
-      _smoothedFormScore = rawFormScore;
+    // ── Form score (EMA-smoothed, weighted per mistake) ───────────────────
+    final rawScore = _rawFormScore(mistakes).toDouble();
+    if (_isFirstValidFrame) {
+      // Seed the EMA with the actual score so the display doesn't start at
+      // 100 and slowly drift down — it shows the real score immediately.
+      _smoothedFormScore = rawScore;
+      _isFirstValidFrame = false;
     } else {
-      // Apply smoothing on subsequent frames.
-      _smoothedFormScore = (_smoothedFormScore * (1 - _formScoreSmoothingAlpha)) + (rawFormScore * _formScoreSmoothingAlpha);
+      _smoothedFormScore =
+          (_smoothedFormScore * (1 - _formScoreSmoothingAlpha)) +
+          (rawScore * _formScoreSmoothingAlpha);
     }
     currentFormScore = _smoothedFormScore.round();
 
-    // Determine phase based on elapsed time and form.
+    // Keep repCount in sync on every valid frame (not just on rep completion).
+    repCount = _repCounter;
+
+    // ── Phase label ───────────────────────────────────────────────────────
     final timeDisplay = '${_accumulatedHold.inSeconds}s';
     final phase = mistakes.isEmpty
         ? 'Holding strong ($timeDisplay)'
         : 'Form check ($timeDisplay)';
 
+    // Note: AnalysisResult.kneeAngle is repurposed here to carry the
+    // body-line angle (the only angle meaningful for a plank).
+    // backAngle carries the same value for UI widgets that display it.
     return AnalysisResult(
       isValid: true,
       invalidReason: null,
@@ -135,15 +198,37 @@ class PlankAnalyser extends BaseAnalyser {
     );
   }
 
+  // ── Helpers ──────────────────────────────────────────────────────────────
+
+  /// Weighted form score: different mistakes carry different penalties
+  /// reflecting their injury risk and impact on exercise quality.
+  int _rawFormScore(List<String> mistakes) {
+    var penalty = 0;
+    for (final m in mistakes) {
+      if (m.contains('sag'))      penalty += _sagPenalty;
+      else if (m.contains('pik')) penalty += _pikePenalty;
+      else                        penalty += _driftPenalty;
+    }
+    return (100 - penalty).clamp(0, 100);
+  }
+
+  /// Resets all per-hold state. Called on pose-lost so the next valid frame
+  /// starts a completely fresh hold without any stale values.
+  void _resetHoldState() {
+    _accumulatedHold    = Duration.zero;
+    _lastValidAt        = null;
+    _lastReportedRep    = 0;
+    _smoothedFormScore  = 100.0;
+    _lockedUseLeftSide  = null;
+    _isFirstValidFrame  = true;
+    _prevSmoothedHipY   = 0.0;
+  }
+
   @override
   void reset() {
     super.reset();
-    _lockedUseLeftSide = null;
-    _lastReportedRep = 0;
-    _smoothedFormScore = 100.0;
     _repCounter = 0;
-    repCount = 0;
-    _accumulatedHold = Duration.zero;
-    _lastValidAt = null;
+    repCount    = 0;
+    _resetHoldState();
   }
 }
