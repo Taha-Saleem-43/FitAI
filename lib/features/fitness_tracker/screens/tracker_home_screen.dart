@@ -46,9 +46,11 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
     final exerciseType = state.exerciseType;
     final isReadyForRep = result != null && result.isValid;
     final bodyAngles = _buildBodyAngles(result);
-    final feedback = result == null
+    final feedback = state.isCalibrating
+      ? state.calibrationMessage
+      : result == null
         ? 'Align your body inside the frame to begin analysis'
-        : FeedbackEngine.getMessage(result);
+        : FeedbackEngine.getMessage(result, exerciseType);
     final instruction = exerciseType.instruction;
     final primaryAngleLabel = exerciseType.primaryAngleLabel;
 
@@ -126,7 +128,11 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
                   isReady: isReadyForRep,
                 ),
                 const SizedBox(height: 14),
-                _buildFeedbackCard(feedback, result),
+                _buildFeedbackCard(
+                  feedback,
+                  result,
+                  isCalibrating: state.isCalibrating,
+                ),
                 const SizedBox(height: 14),
                 _buildMetricGrid(
                   personDetected: personDetected,
@@ -226,8 +232,9 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
 
     final borderColor = personDetected ? AppColors.success : AppColors.danger;
     final badgeText = personDetected ? 'Person detected' : 'No person';
+    final isFrontCamera = currentLensDirection == CameraLensDirection.front;
 
-    return Stack(
+    final cameraLayer = Stack(
       fit: StackFit.expand,
       children: [
         CameraPreview(controller),
@@ -306,6 +313,19 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
                 );
               },
             ),
+          ),
+        ),
+      ],
+    );
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned.fill(
+          child: Transform.scale(
+            scaleX: isFrontCamera ? -1.0 : 1.0,
+            alignment: Alignment.center,
+            child: cameraLayer,
           ),
         ),
         Positioned(
@@ -450,9 +470,17 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
     );
   }
 
-  Widget _buildFeedbackCard(String feedback, AnalysisResult? result) {
+  Widget _buildFeedbackCard(
+    String feedback,
+    AnalysisResult? result, {
+    required bool isCalibrating,
+  }) {
     final validation = result?.invalidReason ??
-        (result?.isValid == true ? 'Frame valid' : 'Waiting for frame');
+        (isCalibrating
+            ? 'Calibration in progress'
+            : result?.isValid == true
+                ? 'Frame valid'
+                : 'Waiting for frame');
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(

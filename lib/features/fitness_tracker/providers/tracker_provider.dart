@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:camera/camera.dart';
-import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import '../../../core/interfaces/i_exercise_analyser.dart';
 import '../../../core/models/exercise_type.dart';
 import '../../../core/models/analysis_result.dart';
@@ -121,8 +121,8 @@ class TrackerState {
 // ── Notifier ───────────────────────────────────────────────────────
 class TrackerNotifier extends StateNotifier<TrackerState> {
   static const bool _useSkeletonBoundingBox = true;
-  static const double _bboxSmoothingAlpha = 0.35;
-  static const double _landmarkSmoothingAlpha = 0.3; // Smooth landmark positions to reduce jitter
+  static const double _bboxSmoothingAlpha = 0.18; // Reduced from 0.35 for stronger smoothing
+  static const double _landmarkSmoothingAlpha = 0.15; // Reduced from 0.3 for stronger smoothing and less jitter
   final CameraService _camera = CameraService();
   final PoseDetectorService _poseDetector = PoseDetectorService();
   IExerciseAnalyser _analyser = SquatAnalyser();
@@ -271,6 +271,23 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     try {
       await _camera.initialize(preferredLensDirection: nextLensDirection);
       state = state.copyWith(isLoading: false, isReady: true);
+      _consecutiveMisses = 0;
+      _consecutiveHits = 0;
+      _smoothedLandmarkPositions.clear();
+      _lastStableBoundingBox = null;
+      state = state.copyWith(
+        result: null,
+        personDetected: false,
+        landmarkCount: 0,
+        lastFrameAt: null,
+        skeletonBoundingBox: null,
+        poseLandmarks: const [],
+        frameWidth: null,
+        frameHeight: null,
+        frameRotation: null,
+        error: null,
+      );
+      _beginCalibration();
       await _camera.startStream(_processFrame);
     } catch (e) {
       state = state.copyWith(
@@ -285,7 +302,10 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
   /// Runs the full pipeline: frame → landmarks → analysis → state update.
   Future<void> _processFrame(CameraImage image) async {
     final rotation = _camera.getRotation();
-    final landmarks = await _poseDetector.processFrame(image, rotation);
+    final rawLandmarks = await _poseDetector.processFrame(image, rotation);
+    final landmarks = _camera.isFrontStreamMirrored
+        ? _swapFrontCameraLandmarks(rawLandmarks)
+        : rawLandmarks;
 
     if (landmarks.isEmpty) {
       if (_calibration.isCollecting) {
@@ -571,6 +591,42 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     }
     
     return smoothed;
+  }
+
+  List<PoseLandmark> _swapFrontCameraLandmarks(List<PoseLandmark> landmarks) {
+    const sidePairs = <MapEntry<PoseLandmarkType, PoseLandmarkType>>[
+      MapEntry(PoseLandmarkType.leftEye, PoseLandmarkType.rightEye),
+      MapEntry(PoseLandmarkType.leftEar, PoseLandmarkType.rightEar),
+      MapEntry(PoseLandmarkType.leftMouth, PoseLandmarkType.rightMouth),
+      MapEntry(PoseLandmarkType.leftShoulder, PoseLandmarkType.rightShoulder),
+      MapEntry(PoseLandmarkType.leftElbow, PoseLandmarkType.rightElbow),
+      MapEntry(PoseLandmarkType.leftWrist, PoseLandmarkType.rightWrist),
+      MapEntry(PoseLandmarkType.leftPinky, PoseLandmarkType.rightPinky),
+      MapEntry(PoseLandmarkType.leftIndex, PoseLandmarkType.rightIndex),
+      MapEntry(PoseLandmarkType.leftThumb, PoseLandmarkType.rightThumb),
+      MapEntry(PoseLandmarkType.leftHip, PoseLandmarkType.rightHip),
+      MapEntry(PoseLandmarkType.leftKnee, PoseLandmarkType.rightKnee),
+      MapEntry(PoseLandmarkType.leftAnkle, PoseLandmarkType.rightAnkle),
+      MapEntry(PoseLandmarkType.leftHeel, PoseLandmarkType.rightHeel),
+      MapEntry(PoseLandmarkType.leftFootIndex, PoseLandmarkType.rightFootIndex),
+    ];
+
+    final swapLookup = <PoseLandmarkType, PoseLandmarkType>{};
+    for (final entry in sidePairs) {
+      swapLookup[entry.key] = entry.value;
+      swapLookup[entry.value] = entry.key;
+    }
+
+    return [
+      for (final landmark in landmarks)
+        PoseLandmark(
+          type: swapLookup[landmark.type] ?? landmark.type,
+          x: landmark.x,
+          y: landmark.y,
+          z: landmark.z,
+          likelihood: landmark.likelihood,
+        ),
+    ];
   }
 
   CalibrationObservation? _buildCalibrationObservation({

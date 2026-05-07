@@ -148,10 +148,10 @@ class GuidanceSnapshot {
 }
 
 class GuidanceStabilizer {
-  // Balanced-stable profile tuned for noisy real-time landmarks.
-  static const int _feedbackHoldMs = 900;
-  static const int _validationHoldMs = 850;
-  static const int _mistakesHoldMs = 950;
+  // Increased hold times to prevent rapid text flips while maintaining responsiveness.
+  static const int _feedbackHoldMs = 1200; // Increased from 900 to reduce feedback text churn
+  static const int _validationHoldMs = 1100; // Increased from 850 to stabilize validation text
+  static const int _mistakesHoldMs = 1300; // Increased from 950 to stabilize mistake messages
 
   final _feedbackLane = _StickyTextLane();
   final _validationLane = _StickyTextLane();

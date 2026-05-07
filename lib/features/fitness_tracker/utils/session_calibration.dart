@@ -225,7 +225,7 @@ class SessionCalibrationController {
     _phase = fallback ? CalibrationPhase.fallback : CalibrationPhase.locked;
     _message = fallback
         ? 'Using default setup for this session'
-        : 'Setup locked. Begin your reps.';
+      : 'Calibration successful. Start your reps.';
   }
 
   CalibrationObservation _average(List<CalibrationObservation> samples) {

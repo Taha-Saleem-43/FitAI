@@ -93,7 +93,7 @@ void main() {
 
   test('includes SESSION_META in envelope when provided', () async {
     final mock = MockClient((request) async {
-      final body = jsonDecode(request.body as String) as Map<String, dynamic>;
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
       final msgs = body['messages'] as List<dynamic>;
       final payload =
           jsonDecode(msgs.last['content'] as String) as Map<String, dynamic>;

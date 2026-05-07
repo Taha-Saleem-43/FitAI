@@ -19,6 +19,10 @@ class CameraService {
   bool get isStreaming => _isStreaming;
   CameraLensDirection get currentLensDirection =>
       _controller?.description.lensDirection ?? _currentLensDirection;
+  // Front cameras are mirrored by the camera plugin on all platforms,
+  // so landmarks need handedness correction whenever the front camera is active.
+  bool get isFrontStreamMirrored =>
+      currentLensDirection == CameraLensDirection.front;
   bool get canSwitchCamera => _availableCameras.any(
         (camera) => camera.lensDirection != currentLensDirection,
       );
