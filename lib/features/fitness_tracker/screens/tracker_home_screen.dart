@@ -242,12 +242,16 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
             state.poseLandmarks.isNotEmpty)
           Positioned.fill(
             child: IgnorePointer(
-              child: CustomPaint(
-                painter: PoseOverlayPainter(
-                  landmarks: state.poseLandmarks,
-                  frameWidth: state.frameWidth!,
-                  frameHeight: state.frameHeight!,
-                  rotation: state.frameRotation!,
+              child: Transform.scale(
+                scaleX: -1.0,
+                alignment: Alignment.center,
+                child: CustomPaint(
+                  painter: PoseOverlayPainter(
+                    landmarks: state.poseLandmarks,
+                    frameWidth: state.frameWidth!,
+                    frameHeight: state.frameHeight!,
+                    rotation: state.frameRotation!,
+                  ),
                 ),
               ),
             ),
