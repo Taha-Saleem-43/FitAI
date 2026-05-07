@@ -232,8 +232,6 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
 
     final borderColor = personDetected ? AppColors.success : AppColors.danger;
     final badgeText = personDetected ? 'Person detected' : 'No person';
-    final isFrontCamera = currentLensDirection == CameraLensDirection.front;
-
     final cameraLayer = Stack(
       fit: StackFit.expand,
       children: [
@@ -323,7 +321,7 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
       children: [
         Positioned.fill(
           child: Transform.scale(
-            scaleX: isFrontCamera ? -1.0 : 1.0,
+            scaleX: 1.0,
             alignment: Alignment.center,
             child: cameraLayer,
           ),
