@@ -14,6 +14,7 @@ import '../analysers/squat_analyser.dart';
 import '../analysers/lunge_analyser.dart';
 import '../analysers/plank_analyser.dart';
 import '../analysers/knee_raise_analyser.dart';
+import '../analysers/crunch_analyser.dart';
 import '../utils/landmark_validator.dart';
 import '../utils/preview_coordinate_mapper.dart';
 import '../utils/skeleton_bounding_box.dart';
@@ -779,6 +780,12 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     _applyTuningToCurrentAnalyser();
   }
 
+  void updateCrunchTuning(CrunchRuntimeTuning tuning) {
+    final runtime = state.runtimeTuning.copyWith(crunch: tuning);
+    state = state.copyWith(runtimeTuning: runtime);
+    _applyTuningToCurrentAnalyser();
+  }
+
   void resetCurrentExerciseTuning() {
     switch (state.exerciseType) {
       case ExerciseType.squat:
@@ -791,6 +798,8 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
         updatePlankTuning(PlankRuntimeTuning.kDefaults);
       case ExerciseType.kneeRaise:
         updateKneeRaiseTuning(KneeRaiseRuntimeTuning.kDefaults);
+      case ExerciseType.crunch:
+        updateCrunchTuning(CrunchRuntimeTuning.kDefaults);
     }
   }
 
@@ -806,6 +815,8 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
         return PlankAnalyser();
       case ExerciseType.kneeRaise:
         return KneeRaiseAnalyser();
+      case ExerciseType.crunch:
+        return CrunchAnalyser();
     }
   }
 
@@ -821,6 +832,8 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       (_analyser as PlankAnalyser).setTuning(tuning.plank);
     } else if (_analyser is KneeRaiseAnalyser) {
       (_analyser as KneeRaiseAnalyser).setTuning(tuning.kneeRaise);
+    } else if (_analyser is CrunchAnalyser) {
+      (_analyser as CrunchAnalyser).setTuning(tuning.crunch);
     }
   }
 

@@ -138,3 +138,20 @@ class KneeRaiseThresholds {
   /// Minimum hip Y movement (pixels) used by motion gate.
   static const double motionThreshold = 1.5;
 }
+
+class CrunchThresholds {
+  /// Angle at hip (shoulder→hip→knee) above this = "down"/lying position
+  static const double downAngle = 150.0;
+
+  /// Angle at hip below this = "up"/sitting curl position (more flexed)
+  static const double upAngle = 95.0;
+
+  /// Dead zone around transitions to reduce wobble-triggered flips.
+  static const double hysteresis = 6.0;
+
+  /// Minimum confidence score for landmarks used by crunch detection.
+  static const double landmarkMinConfidence = 0.35;
+
+  /// Minimum shoulder Y movement (pixels) to be considered active motion.
+  static const double motionThreshold = 2.0;
+}

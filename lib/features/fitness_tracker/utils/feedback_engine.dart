@@ -109,6 +109,19 @@ class FeedbackEngine {
         return score >= 80
             ? 'Hold a straight line and keep breathing'
             : 'Tighten your core and level your hips';
+      case ExerciseType.crunch:
+        switch (phase) {
+          case 'Ready':
+            return 'Lie back and brace your core';
+          case 'Going up':
+            return 'Curl up using your abs — don\'t yank your neck';
+          case 'Top':
+            return 'Squeeze at the top and lower with control';
+          case 'Coming down':
+            return 'Lower slowly and keep tension in the core';
+          default:
+            return 'Set your crunch position';
+        }
       case ExerciseType.kneeRaise:
         switch (phase) {
           case 'Ready':

@@ -6,6 +6,7 @@ class RuntimeTuning {
   final LungeRuntimeTuning lunge;
   final PlankRuntimeTuning plank;
   final KneeRaiseRuntimeTuning kneeRaise;
+  final CrunchRuntimeTuning crunch;
 
   const RuntimeTuning({
     required this.squat,
@@ -13,6 +14,7 @@ class RuntimeTuning {
     required this.lunge,
     required this.plank,
     required this.kneeRaise,
+    required this.crunch,
   });
 
   static const RuntimeTuning kDefaults = RuntimeTuning(
@@ -21,6 +23,7 @@ class RuntimeTuning {
     lunge: LungeRuntimeTuning.kDefaults,
     plank: PlankRuntimeTuning.kDefaults,
     kneeRaise: KneeRaiseRuntimeTuning.kDefaults,
+    crunch: CrunchRuntimeTuning.kDefaults,
   );
 
   factory RuntimeTuning.defaults() {
@@ -30,6 +33,7 @@ class RuntimeTuning {
       lunge: LungeRuntimeTuning.defaults(),
       plank: PlankRuntimeTuning.defaults(),
       kneeRaise: KneeRaiseRuntimeTuning.defaults(),
+      crunch: CrunchRuntimeTuning.defaults(),
     );
   }
 
@@ -39,6 +43,7 @@ class RuntimeTuning {
     LungeRuntimeTuning? lunge,
     PlankRuntimeTuning? plank,
     KneeRaiseRuntimeTuning? kneeRaise,
+    CrunchRuntimeTuning? crunch,
   }) {
     return RuntimeTuning(
       squat: squat ?? this.squat,
@@ -46,6 +51,7 @@ class RuntimeTuning {
       lunge: lunge ?? this.lunge,
       plank: plank ?? this.plank,
       kneeRaise: kneeRaise ?? this.kneeRaise,
+      crunch: crunch ?? this.crunch,
     );
   }
 }
@@ -321,6 +327,56 @@ class KneeRaiseRuntimeTuning {
       sessionScaleMultiplier: sessionScaleMultiplier ?? this.sessionScaleMultiplier,
       maxAnkleLateralDeviation:
           maxAnkleLateralDeviation ?? this.maxAnkleLateralDeviation,
+    );
+  }
+}
+
+class CrunchRuntimeTuning {
+  final double downAngle;
+  final double upAngle;
+  final double hysteresis;
+  final double motionGateMultiplier;
+  final double sessionScaleMultiplier;
+
+  const CrunchRuntimeTuning({
+    required this.downAngle,
+    required this.upAngle,
+    required this.hysteresis,
+    required this.motionGateMultiplier,
+    required this.sessionScaleMultiplier,
+  });
+
+  static const CrunchRuntimeTuning kDefaults = CrunchRuntimeTuning(
+    downAngle: CrunchThresholds.downAngle,
+    upAngle: CrunchThresholds.upAngle,
+    hysteresis: CrunchThresholds.hysteresis,
+    motionGateMultiplier: 1.0,
+    sessionScaleMultiplier: 1.0,
+  );
+
+  factory CrunchRuntimeTuning.defaults() {
+    return const CrunchRuntimeTuning(
+      downAngle: CrunchThresholds.downAngle,
+      upAngle: CrunchThresholds.upAngle,
+      hysteresis: CrunchThresholds.hysteresis,
+      motionGateMultiplier: 1.0,
+      sessionScaleMultiplier: 1.0,
+    );
+  }
+
+  CrunchRuntimeTuning copyWith({
+    double? downAngle,
+    double? upAngle,
+    double? hysteresis,
+    double? motionGateMultiplier,
+    double? sessionScaleMultiplier,
+  }) {
+    return CrunchRuntimeTuning(
+      downAngle: downAngle ?? this.downAngle,
+      upAngle: upAngle ?? this.upAngle,
+      hysteresis: hysteresis ?? this.hysteresis,
+      motionGateMultiplier: motionGateMultiplier ?? this.motionGateMultiplier,
+      sessionScaleMultiplier: sessionScaleMultiplier ?? this.sessionScaleMultiplier,
     );
   }
 }
