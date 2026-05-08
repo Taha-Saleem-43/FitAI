@@ -158,3 +158,32 @@ class BicepsCurlThresholds {
   /// Minimum elbow-angle range needed for a rep to count.
   static const double minRepRangeAngle = 28.0;
 }
+
+class JumpingJackThresholds {
+  /// Combined arm-and-leg spread below this = closed/start position.
+  static const double spreadClosed = 0.24;
+
+  /// Combined arm-and-leg spread above this = open/top position.
+  static const double spreadOpen = 0.82;
+
+  /// Dead zone around transitions — prevents false triggers from wobble.
+  static const double hysteresis = 0.05;
+
+  /// Minimum combined spread change needed for a full rep.
+  static const double minRepRangeSpread = 0.35;
+
+  /// Minimum confidence score for a landmark to be trusted.
+  static const double landmarkMinConfidence = 0.30;
+
+  /// Minimum hip Y movement (pixels) to be considered active motion.
+  static const double motionThreshold = 1.5;
+
+  /// Arm lift needed to consider the top position clearly overhead.
+  static const double topArmLift = 0.28;
+
+  /// Leg width needed to consider the top position clearly open.
+  static const double topLegSpread = 0.28;
+
+  /// Side-to-side imbalance tolerance for arms and legs.
+  static const double sideImbalanceTolerance = 0.30;
+}

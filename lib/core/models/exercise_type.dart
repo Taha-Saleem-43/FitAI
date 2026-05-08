@@ -7,6 +7,7 @@ enum ExerciseType {
   plank,
   kneeRaise,
   bicepsCurl,
+  jumpingJack,
 }
 
 extension ExerciseTypeX on ExerciseType {
@@ -24,6 +25,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'Standing Knee Raise';
       case ExerciseType.bicepsCurl:
         return 'Dumbbell Biceps Curl';
+      case ExerciseType.jumpingJack:
+        return 'Jumping Jack';
     }
   }
 
@@ -41,6 +44,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'FitAI Knee Raise Tracker';
       case ExerciseType.bicepsCurl:
         return 'FitAI Biceps Curl Tracker';
+      case ExerciseType.jumpingJack:
+        return 'FitAI Jumping Jack Tracker';
     }
   }
 
@@ -58,6 +63,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'Phone placement: front or slight side view, keep hips and knees visible';
       case ExerciseType.bicepsCurl:
         return 'Phone placement: front or slight side view, keep shoulder to wrist clearly visible';
+      case ExerciseType.jumpingJack:
+        return 'Phone placement: front view, keep your full body visible from head to toe';
     }
   }
 
@@ -75,6 +82,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'Front view, keep torso upright and raise one knee at a time';
       case ExerciseType.bicepsCurl:
         return 'Front or slight side view, keep elbows visible and curl with control';
+      case ExerciseType.jumpingJack:
+        return 'Front view, keep your whole body visible and centered in frame';
     }
   }
 
@@ -92,6 +101,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'Knee Lift';
       case ExerciseType.bicepsCurl:
         return 'Elbow Angle';
+      case ExerciseType.jumpingJack:
+        return 'Spread';
     }
   }
 
@@ -110,6 +121,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'assets/videos/Knee_Raise_Excercise.mp4';
       case ExerciseType.bicepsCurl:
         return 'assets/videos/Bicep.mp4';
+      case ExerciseType.jumpingJack:
+        return 'assets/videos/jumping_jack.mp4';
     }
   }
 
@@ -126,6 +139,7 @@ extension ExerciseTypeX on ExerciseType {
       case ExerciseType.kneeRaise:
         return Icons.directions_run;
       case ExerciseType.bicepsCurl:
+      case ExerciseType.jumpingJack:
         return Icons.sports_gymnastics;
     }
   }
@@ -144,6 +158,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'Core & hip flexors • Low-impact cardio';
       case ExerciseType.bicepsCurl:
         return 'Arm strength • Biceps & forearms';
+      case ExerciseType.jumpingJack:
+        return 'Full-body cardio • Arms, shoulders, and legs';
     }
   }
 
@@ -161,6 +177,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'A simple standing movement that builds hip flexor and core strength while improving balance. Knee raises are beginner-friendly and easy to perform in small spaces.';
       case ExerciseType.bicepsCurl:
         return 'A focused upper-arm movement that strengthens your biceps and improves elbow flexion control. Dumbbell curls are easy to scale and ideal for clean rep tracking.';
+      case ExerciseType.jumpingJack:
+        return 'A classic full-body cardio movement that opens and closes your arms and legs together. Jumping jacks build rhythm, coordination, and conditioning while remaining easy to track in real time.';
     }
   }
 
@@ -214,6 +232,14 @@ extension ExerciseTypeX on ExerciseType {
           'Curl the dumbbells up by bending your elbows without swinging your shoulders.',
           'Squeeze briefly at the top, then lower under control to full extension.',
           'Maintain a steady tempo and avoid leaning back as fatigue builds.',
+        ];
+      case ExerciseType.jumpingJack:
+        return const [
+          'Stand tall with feet together and arms by your sides.',
+          'Jump your feet out while sweeping your arms overhead.',
+          'Reach tall at the top and keep your core braced.',
+          'Jump back to the start with control and land softly.',
+          'Keep a steady rhythm and move both arms and legs together.',
         ];
     }
   }
