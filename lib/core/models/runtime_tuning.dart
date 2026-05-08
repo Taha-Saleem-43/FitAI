@@ -6,6 +6,7 @@ class RuntimeTuning {
   final LungeRuntimeTuning lunge;
   final PlankRuntimeTuning plank;
   final KneeRaiseRuntimeTuning kneeRaise;
+  final JumpingJackRuntimeTuning jumpingJack;
 
   const RuntimeTuning({
     required this.squat,
@@ -13,6 +14,7 @@ class RuntimeTuning {
     required this.lunge,
     required this.plank,
     required this.kneeRaise,
+    required this.jumpingJack,
   });
 
   static const RuntimeTuning kDefaults = RuntimeTuning(
@@ -21,6 +23,7 @@ class RuntimeTuning {
     lunge: LungeRuntimeTuning.kDefaults,
     plank: PlankRuntimeTuning.kDefaults,
     kneeRaise: KneeRaiseRuntimeTuning.kDefaults,
+    jumpingJack: JumpingJackRuntimeTuning.kDefaults,
   );
 
   factory RuntimeTuning.defaults() {
@@ -30,6 +33,7 @@ class RuntimeTuning {
       lunge: LungeRuntimeTuning.defaults(),
       plank: PlankRuntimeTuning.defaults(),
       kneeRaise: KneeRaiseRuntimeTuning.defaults(),
+      jumpingJack: JumpingJackRuntimeTuning.defaults(),
     );
   }
 
@@ -39,6 +43,7 @@ class RuntimeTuning {
     LungeRuntimeTuning? lunge,
     PlankRuntimeTuning? plank,
     KneeRaiseRuntimeTuning? kneeRaise,
+    JumpingJackRuntimeTuning? jumpingJack,
   }) {
     return RuntimeTuning(
       squat: squat ?? this.squat,
@@ -46,6 +51,7 @@ class RuntimeTuning {
       lunge: lunge ?? this.lunge,
       plank: plank ?? this.plank,
       kneeRaise: kneeRaise ?? this.kneeRaise,
+      jumpingJack: jumpingJack ?? this.jumpingJack,
     );
   }
 }
@@ -321,6 +327,74 @@ class KneeRaiseRuntimeTuning {
       sessionScaleMultiplier: sessionScaleMultiplier ?? this.sessionScaleMultiplier,
       maxAnkleLateralDeviation:
           maxAnkleLateralDeviation ?? this.maxAnkleLateralDeviation,
+    );
+  }
+}
+
+class JumpingJackRuntimeTuning {
+  final double spreadClosed;
+  final double spreadOpen;
+  final double hysteresis;
+  final double motionGateMultiplier;
+  final double sessionScaleMultiplier;
+  final double minRepRangeSpread;
+  final double topArmLift;
+  final double topLegSpread;
+
+  const JumpingJackRuntimeTuning({
+    required this.spreadClosed,
+    required this.spreadOpen,
+    required this.hysteresis,
+    required this.motionGateMultiplier,
+    required this.sessionScaleMultiplier,
+    required this.minRepRangeSpread,
+    required this.topArmLift,
+    required this.topLegSpread,
+  });
+
+  static const JumpingJackRuntimeTuning kDefaults = JumpingJackRuntimeTuning(
+    spreadClosed: JumpingJackThresholds.spreadClosed,
+    spreadOpen: JumpingJackThresholds.spreadOpen,
+    hysteresis: JumpingJackThresholds.hysteresis,
+    motionGateMultiplier: 1.0,
+    sessionScaleMultiplier: 1.0,
+    minRepRangeSpread: JumpingJackThresholds.minRepRangeSpread,
+    topArmLift: JumpingJackThresholds.topArmLift,
+    topLegSpread: JumpingJackThresholds.topLegSpread,
+  );
+
+  factory JumpingJackRuntimeTuning.defaults() {
+    return const JumpingJackRuntimeTuning(
+      spreadClosed: JumpingJackThresholds.spreadClosed,
+      spreadOpen: JumpingJackThresholds.spreadOpen,
+      hysteresis: JumpingJackThresholds.hysteresis,
+      motionGateMultiplier: 1.0,
+      sessionScaleMultiplier: 1.0,
+      minRepRangeSpread: JumpingJackThresholds.minRepRangeSpread,
+      topArmLift: JumpingJackThresholds.topArmLift,
+      topLegSpread: JumpingJackThresholds.topLegSpread,
+    );
+  }
+
+  JumpingJackRuntimeTuning copyWith({
+    double? spreadClosed,
+    double? spreadOpen,
+    double? hysteresis,
+    double? motionGateMultiplier,
+    double? sessionScaleMultiplier,
+    double? minRepRangeSpread,
+    double? topArmLift,
+    double? topLegSpread,
+  }) {
+    return JumpingJackRuntimeTuning(
+      spreadClosed: spreadClosed ?? this.spreadClosed,
+      spreadOpen: spreadOpen ?? this.spreadOpen,
+      hysteresis: hysteresis ?? this.hysteresis,
+      motionGateMultiplier: motionGateMultiplier ?? this.motionGateMultiplier,
+      sessionScaleMultiplier: sessionScaleMultiplier ?? this.sessionScaleMultiplier,
+      minRepRangeSpread: minRepRangeSpread ?? this.minRepRangeSpread,
+      topArmLift: topArmLift ?? this.topArmLift,
+      topLegSpread: topLegSpread ?? this.topLegSpread,
     );
   }
 }

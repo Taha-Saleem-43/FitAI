@@ -14,6 +14,7 @@ import '../analysers/squat_analyser.dart';
 import '../analysers/lunge_analyser.dart';
 import '../analysers/plank_analyser.dart';
 import '../analysers/knee_raise_analyser.dart';
+import '../analysers/jumping_jack_analyser.dart';
 import '../utils/landmark_validator.dart';
 import '../utils/preview_coordinate_mapper.dart';
 import '../utils/skeleton_bounding_box.dart';
@@ -200,6 +201,14 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
           ),
         ),
       );
+    } else if (state.exerciseType == ExerciseType.jumpingJack) {
+      state = state.copyWith(
+        runtimeTuning: state.runtimeTuning.copyWith(
+          jumpingJack: state.runtimeTuning.jumpingJack.copyWith(
+            sessionScaleMultiplier: 1.0,
+          ),
+        ),
+      );
     }
     _applyTuningToCurrentAnalyser();
   }
@@ -241,6 +250,14 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       state = state.copyWith(
         runtimeTuning: state.runtimeTuning.copyWith(
           kneeRaise: state.runtimeTuning.kneeRaise.copyWith(
+            sessionScaleMultiplier: profile.sessionScaleMultiplier,
+          ),
+        ),
+      );
+    } else if (state.exerciseType == ExerciseType.jumpingJack) {
+      state = state.copyWith(
+        runtimeTuning: state.runtimeTuning.copyWith(
+          jumpingJack: state.runtimeTuning.jumpingJack.copyWith(
             sessionScaleMultiplier: profile.sessionScaleMultiplier,
           ),
         ),
@@ -791,6 +808,8 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
         updatePlankTuning(PlankRuntimeTuning.kDefaults);
       case ExerciseType.kneeRaise:
         updateKneeRaiseTuning(KneeRaiseRuntimeTuning.kDefaults);
+      case ExerciseType.jumpingJack:
+        updateJumpingJackTuning(JumpingJackRuntimeTuning.kDefaults);
     }
   }
 
@@ -806,6 +825,8 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
         return PlankAnalyser();
       case ExerciseType.kneeRaise:
         return KneeRaiseAnalyser();
+      case ExerciseType.jumpingJack:
+        return JumpingJackAnalyser();
     }
   }
 
@@ -821,7 +842,15 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       (_analyser as PlankAnalyser).setTuning(tuning.plank);
     } else if (_analyser is KneeRaiseAnalyser) {
       (_analyser as KneeRaiseAnalyser).setTuning(tuning.kneeRaise);
+    } else if (_analyser is JumpingJackAnalyser) {
+      (_analyser as JumpingJackAnalyser).setTuning(tuning.jumpingJack);
     }
+  }
+
+  void updateJumpingJackTuning(JumpingJackRuntimeTuning tuning) {
+    final runtime = state.runtimeTuning.copyWith(jumpingJack: tuning);
+    state = state.copyWith(runtimeTuning: runtime);
+    _applyTuningToCurrentAnalyser();
   }
 
   /// Returns the camera controller for the CameraPreview widget.

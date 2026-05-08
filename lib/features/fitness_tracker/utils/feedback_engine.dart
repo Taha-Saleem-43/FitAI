@@ -122,6 +122,21 @@ class FeedbackEngine {
           default:
             return 'Lift one knee at a time with control';
         }
+      case ExerciseType.jumpingJack:
+        switch (phase) {
+          case 'Ready':
+            return 'Stand tall and get ready to jump';
+          case 'Opening':
+            return 'Jump feet apart and sweep your arms overhead';
+          case 'Open':
+            return score >= 80
+                ? 'Reach tall — close with control'
+                : 'Open a little wider at the top';
+          case 'Closing':
+            return 'Bring your feet back together softly';
+          default:
+            return 'Move arms and legs together with rhythm';
+        }
     }
   }
 
