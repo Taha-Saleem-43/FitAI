@@ -307,6 +307,28 @@ class LandmarkValidator {
     return true;
   }
 
+  /// Returns true only if one arm chain is visible/reliable for biceps curls.
+  static bool isBicepsCurlFrameValid(
+    Map<PoseLandmarkType, PoseLandmark> landmarks,
+  ) {
+    return _visiblePushupArmChain(
+              landmarks,
+              PoseLandmarkType.leftShoulder,
+              PoseLandmarkType.leftElbow,
+              PoseLandmarkType.leftWrist,
+              minConfidence: BicepsCurlThresholds.landmarkMinConfidence,
+            ) !=
+            null ||
+        _visiblePushupArmChain(
+              landmarks,
+              PoseLandmarkType.rightShoulder,
+              PoseLandmarkType.rightElbow,
+              PoseLandmarkType.rightWrist,
+              minConfidence: BicepsCurlThresholds.landmarkMinConfidence,
+            ) !=
+            null;
+  }
+
   /// Full body check used on the camera setup screen
   /// before the session starts.
   static bool isFullBodyVisible(

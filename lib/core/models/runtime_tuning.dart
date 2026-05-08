@@ -6,7 +6,7 @@ class RuntimeTuning {
   final LungeRuntimeTuning lunge;
   final PlankRuntimeTuning plank;
   final KneeRaiseRuntimeTuning kneeRaise;
-  final CrunchRuntimeTuning crunch;
+  final BicepsCurlRuntimeTuning bicepsCurl;
 
   const RuntimeTuning({
     required this.squat,
@@ -14,7 +14,7 @@ class RuntimeTuning {
     required this.lunge,
     required this.plank,
     required this.kneeRaise,
-    required this.crunch,
+    required this.bicepsCurl,
   });
 
   static const RuntimeTuning kDefaults = RuntimeTuning(
@@ -23,7 +23,7 @@ class RuntimeTuning {
     lunge: LungeRuntimeTuning.kDefaults,
     plank: PlankRuntimeTuning.kDefaults,
     kneeRaise: KneeRaiseRuntimeTuning.kDefaults,
-    crunch: CrunchRuntimeTuning.kDefaults,
+    bicepsCurl: BicepsCurlRuntimeTuning.kDefaults,
   );
 
   factory RuntimeTuning.defaults() {
@@ -33,7 +33,7 @@ class RuntimeTuning {
       lunge: LungeRuntimeTuning.defaults(),
       plank: PlankRuntimeTuning.defaults(),
       kneeRaise: KneeRaiseRuntimeTuning.defaults(),
-      crunch: CrunchRuntimeTuning.defaults(),
+      bicepsCurl: BicepsCurlRuntimeTuning.defaults(),
     );
   }
 
@@ -43,7 +43,7 @@ class RuntimeTuning {
     LungeRuntimeTuning? lunge,
     PlankRuntimeTuning? plank,
     KneeRaiseRuntimeTuning? kneeRaise,
-    CrunchRuntimeTuning? crunch,
+    BicepsCurlRuntimeTuning? bicepsCurl,
   }) {
     return RuntimeTuning(
       squat: squat ?? this.squat,
@@ -51,7 +51,7 @@ class RuntimeTuning {
       lunge: lunge ?? this.lunge,
       plank: plank ?? this.plank,
       kneeRaise: kneeRaise ?? this.kneeRaise,
-      crunch: crunch ?? this.crunch,
+      bicepsCurl: bicepsCurl ?? this.bicepsCurl,
     );
   }
 }
@@ -331,52 +331,64 @@ class KneeRaiseRuntimeTuning {
   }
 }
 
-class CrunchRuntimeTuning {
-  final double downAngle;
-  final double upAngle;
+class BicepsCurlRuntimeTuning {
+  final double elbowTopAngle;
+  final double elbowDownAngle;
   final double hysteresis;
   final double motionGateMultiplier;
   final double sessionScaleMultiplier;
+  final double minRepRangeAngle;
+  final double maxUpperArmDriftRatio;
 
-  const CrunchRuntimeTuning({
-    required this.downAngle,
-    required this.upAngle,
+  const BicepsCurlRuntimeTuning({
+    required this.elbowTopAngle,
+    required this.elbowDownAngle,
     required this.hysteresis,
     required this.motionGateMultiplier,
     required this.sessionScaleMultiplier,
+    required this.minRepRangeAngle,
+    required this.maxUpperArmDriftRatio,
   });
 
-  static const CrunchRuntimeTuning kDefaults = CrunchRuntimeTuning(
-    downAngle: CrunchThresholds.downAngle,
-    upAngle: CrunchThresholds.upAngle,
-    hysteresis: CrunchThresholds.hysteresis,
+  static const BicepsCurlRuntimeTuning kDefaults = BicepsCurlRuntimeTuning(
+    elbowTopAngle: BicepsCurlThresholds.elbowTopAngle,
+    elbowDownAngle: BicepsCurlThresholds.elbowDownAngle,
+    hysteresis: BicepsCurlThresholds.hysteresis,
     motionGateMultiplier: 1.0,
     sessionScaleMultiplier: 1.0,
+    minRepRangeAngle: BicepsCurlThresholds.minRepRangeAngle,
+    maxUpperArmDriftRatio: 0.22,
   );
 
-  factory CrunchRuntimeTuning.defaults() {
-    return const CrunchRuntimeTuning(
-      downAngle: CrunchThresholds.downAngle,
-      upAngle: CrunchThresholds.upAngle,
-      hysteresis: CrunchThresholds.hysteresis,
+  factory BicepsCurlRuntimeTuning.defaults() {
+    return const BicepsCurlRuntimeTuning(
+      elbowTopAngle: BicepsCurlThresholds.elbowTopAngle,
+      elbowDownAngle: BicepsCurlThresholds.elbowDownAngle,
+      hysteresis: BicepsCurlThresholds.hysteresis,
       motionGateMultiplier: 1.0,
       sessionScaleMultiplier: 1.0,
+      minRepRangeAngle: BicepsCurlThresholds.minRepRangeAngle,
+      maxUpperArmDriftRatio: 0.22,
     );
   }
 
-  CrunchRuntimeTuning copyWith({
-    double? downAngle,
-    double? upAngle,
+  BicepsCurlRuntimeTuning copyWith({
+    double? elbowTopAngle,
+    double? elbowDownAngle,
     double? hysteresis,
     double? motionGateMultiplier,
     double? sessionScaleMultiplier,
+    double? minRepRangeAngle,
+    double? maxUpperArmDriftRatio,
   }) {
-    return CrunchRuntimeTuning(
-      downAngle: downAngle ?? this.downAngle,
-      upAngle: upAngle ?? this.upAngle,
+    return BicepsCurlRuntimeTuning(
+      elbowTopAngle: elbowTopAngle ?? this.elbowTopAngle,
+      elbowDownAngle: elbowDownAngle ?? this.elbowDownAngle,
       hysteresis: hysteresis ?? this.hysteresis,
       motionGateMultiplier: motionGateMultiplier ?? this.motionGateMultiplier,
       sessionScaleMultiplier: sessionScaleMultiplier ?? this.sessionScaleMultiplier,
+      minRepRangeAngle: minRepRangeAngle ?? this.minRepRangeAngle,
+      maxUpperArmDriftRatio: maxUpperArmDriftRatio ?? this.maxUpperArmDriftRatio,
     );
   }
 }

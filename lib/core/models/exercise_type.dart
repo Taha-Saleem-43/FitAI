@@ -5,8 +5,8 @@ enum ExerciseType {
   pushup,
   lunge,
   plank,
-  crunch,
   kneeRaise,
+  bicepsCurl,
 }
 
 extension ExerciseTypeX on ExerciseType {
@@ -20,10 +20,10 @@ extension ExerciseTypeX on ExerciseType {
         return 'Lunge';
       case ExerciseType.plank:
         return 'Plank';
-      case ExerciseType.crunch:
-        return 'Crunch';
       case ExerciseType.kneeRaise:
         return 'Standing Knee Raise';
+      case ExerciseType.bicepsCurl:
+        return 'Dumbbell Biceps Curl';
     }
   }
 
@@ -37,10 +37,10 @@ extension ExerciseTypeX on ExerciseType {
         return 'FitAI Lunge Tracker';
       case ExerciseType.plank:
         return 'FitAI Plank Tracker';
-      case ExerciseType.crunch:
-        return 'FitAI Crunch Tracker';
       case ExerciseType.kneeRaise:
         return 'FitAI Knee Raise Tracker';
+      case ExerciseType.bicepsCurl:
+        return 'FitAI Biceps Curl Tracker';
     }
   }
 
@@ -54,10 +54,10 @@ extension ExerciseTypeX on ExerciseType {
         return 'Phone placement: side view, full body visible, keep one leg clearly forward';
       case ExerciseType.plank:
         return 'Phone placement: side view at floor height, keep shoulders, hips, and ankles visible';
-      case ExerciseType.crunch:
-        return 'Phone placement: side view, torso visible from shoulders to hips';
       case ExerciseType.kneeRaise:
         return 'Phone placement: front or slight side view, keep hips and knees visible';
+      case ExerciseType.bicepsCurl:
+        return 'Phone placement: front or slight side view, keep shoulder to wrist clearly visible';
     }
   }
 
@@ -71,10 +71,10 @@ extension ExerciseTypeX on ExerciseType {
         return 'Side view, keep the lead leg clear and stay centered';
       case ExerciseType.plank:
         return 'Side view at floor height, shoulders hips ankles visible';
-      case ExerciseType.crunch:
-        return 'Side view, keep torso visible and core engaged';
       case ExerciseType.kneeRaise:
         return 'Front view, keep torso upright and raise one knee at a time';
+      case ExerciseType.bicepsCurl:
+        return 'Front or slight side view, keep elbows visible and curl with control';
     }
   }
 
@@ -88,10 +88,10 @@ extension ExerciseTypeX on ExerciseType {
         return 'Lead Knee Angle';
       case ExerciseType.plank:
         return 'Body Line Angle';
-      case ExerciseType.crunch:
-        return 'Torso Flexion';
       case ExerciseType.kneeRaise:
         return 'Knee Lift';
+      case ExerciseType.bicepsCurl:
+        return 'Elbow Angle';
     }
   }
 
@@ -106,10 +106,10 @@ extension ExerciseTypeX on ExerciseType {
         return 'assets/videos/lunge.mp4';
       case ExerciseType.plank:
         return 'assets/videos/plank.mp4';
-      case ExerciseType.crunch:
-        return 'assets/videos/squat.mp4';
       case ExerciseType.kneeRaise:
         return 'assets/videos/Knee_Raise_Excercise.mp4';
+      case ExerciseType.bicepsCurl:
+        return 'assets/videos/Bicep.mp4';
     }
   }
 
@@ -123,10 +123,10 @@ extension ExerciseTypeX on ExerciseType {
         return Icons.directions_walk;
       case ExerciseType.plank:
         return Icons.accessibility_new;
-      case ExerciseType.crunch:
-        return Icons.self_improvement;
       case ExerciseType.kneeRaise:
         return Icons.directions_run;
+      case ExerciseType.bicepsCurl:
+        return Icons.sports_gymnastics;
     }
   }
 
@@ -140,10 +140,10 @@ extension ExerciseTypeX on ExerciseType {
         return 'Unilateral strength • Quads & glutes';
       case ExerciseType.plank:
         return 'Core stability • Full-body isometric';
-      case ExerciseType.crunch:
-        return 'Core strength • Rectus abdominis focus';
       case ExerciseType.kneeRaise:
         return 'Core & hip flexors • Low-impact cardio';
+      case ExerciseType.bicepsCurl:
+        return 'Arm strength • Biceps & forearms';
     }
   }
 
@@ -157,10 +157,10 @@ extension ExerciseTypeX on ExerciseType {
         return 'A single-leg strength exercise that builds balance, coordination, and unilateral leg power. Lunges expose and correct side-to-side imbalances that bilateral lifts hide.';
       case ExerciseType.plank:
         return 'An isometric core hold that engages your abs, lower back, glutes, and shoulders all at once. The plank trains the deep stabilizers that protect your spine.';
-      case ExerciseType.crunch:
-        return 'A core-focused movement targeting upper abs by flexing the torso toward the hips. Good for beginners and limited spaces.';
       case ExerciseType.kneeRaise:
         return 'A simple standing movement that builds hip flexor and core strength while improving balance. Knee raises are beginner-friendly and easy to perform in small spaces.';
+      case ExerciseType.bicepsCurl:
+        return 'A focused upper-arm movement that strengthens your biceps and improves elbow flexion control. Dumbbell curls are easy to scale and ideal for clean rep tracking.';
     }
   }
 
@@ -199,14 +199,6 @@ extension ExerciseTypeX on ExerciseType {
           'Keep your neck neutral by gazing slightly ahead of your hands.',
           'Breathe steadily and hold the position — don\'t let your hips drop or pike.',
         ];
-      case ExerciseType.crunch:
-        return const [
-          'Lie on your back with knees bent and feet flat on the floor.',
-          'Place hands lightly behind your head or cross them over your chest.',
-          'Brace your core and curl your chest toward your knees, exhaling on the way up.',
-          'Lower back down with control — do not pull on your neck.',
-          'Keep a steady tempo and focus on core contraction.',
-        ];
       case ExerciseType.kneeRaise:
         return const [
           'Stand tall with feet hip-width apart and keep your chest lifted.',
@@ -214,6 +206,14 @@ extension ExerciseTypeX on ExerciseType {
           'Raise the opposite knee to about hip height with control.',
           'Lower the knee back down gently without leaning backward.',
           'Alternate sides and maintain a steady rhythm.',
+        ];
+      case ExerciseType.bicepsCurl:
+        return const [
+          'Stand tall with a dumbbell in each hand and keep elbows close to your torso.',
+          'Start with arms extended and palms facing forward.',
+          'Curl the dumbbells up by bending your elbows without swinging your shoulders.',
+          'Squeeze briefly at the top, then lower under control to full extension.',
+          'Maintain a steady tempo and avoid leaning back as fatigue builds.',
         ];
     }
   }

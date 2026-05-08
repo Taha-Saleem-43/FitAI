@@ -109,19 +109,6 @@ class FeedbackEngine {
         return score >= 80
             ? 'Hold a straight line and keep breathing'
             : 'Tighten your core and level your hips';
-      case ExerciseType.crunch:
-        switch (phase) {
-          case 'Ready':
-            return 'Lie back and brace your core';
-          case 'Going up':
-            return 'Curl up using your abs — don\'t yank your neck';
-          case 'Top':
-            return 'Squeeze at the top and lower with control';
-          case 'Coming down':
-            return 'Lower slowly and keep tension in the core';
-          default:
-            return 'Set your crunch position';
-        }
       case ExerciseType.kneeRaise:
         switch (phase) {
           case 'Ready':
@@ -134,6 +121,19 @@ class FeedbackEngine {
             return 'Return to the floor and alternate sides';
           default:
             return 'Lift one knee at a time with control';
+        }
+      case ExerciseType.bicepsCurl:
+        switch (phase) {
+          case 'Ready':
+            return 'Stand tall and set your elbows close to your torso';
+          case 'Curling':
+            return 'Curl up smoothly without swinging your shoulders';
+          case 'Top':
+            return 'Squeeze at the top, then lower with control';
+          case 'Lowering':
+            return 'Lower fully to extension and keep elbows tucked';
+          default:
+            return 'Perform controlled dumbbell curls';
         }
     }
   }

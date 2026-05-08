@@ -139,19 +139,22 @@ class KneeRaiseThresholds {
   static const double motionThreshold = 1.5;
 }
 
-class CrunchThresholds {
-  /// Angle at hip (shoulder→hip→knee) above this = "down"/lying position
-  static const double downAngle = 150.0;
+class BicepsCurlThresholds {
+  /// Elbow angle below this means the curl reached the top/contracted position.
+  static const double elbowTopAngle = 62.0;
 
-  /// Angle at hip below this = "up"/sitting curl position (more flexed)
-  static const double upAngle = 95.0;
+  /// Elbow angle above this means the arm returned to the bottom/extended position.
+  static const double elbowDownAngle = 150.0;
 
-  /// Dead zone around transitions to reduce wobble-triggered flips.
+  /// Dead zone around transitions to reduce jitter-based flips.
   static const double hysteresis = 6.0;
 
-  /// Minimum confidence score for landmarks used by crunch detection.
+  /// Minimum confidence score for landmarks used by curl detection.
   static const double landmarkMinConfidence = 0.35;
 
-  /// Minimum shoulder Y movement (pixels) to be considered active motion.
-  static const double motionThreshold = 2.0;
+  /// Minimum wrist Y movement (pixels) used by motion gate.
+  static const double motionThreshold = 1.2;
+
+  /// Minimum elbow-angle range needed for a rep to count.
+  static const double minRepRangeAngle = 28.0;
 }

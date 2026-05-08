@@ -14,7 +14,7 @@ import '../analysers/squat_analyser.dart';
 import '../analysers/lunge_analyser.dart';
 import '../analysers/plank_analyser.dart';
 import '../analysers/knee_raise_analyser.dart';
-import '../analysers/crunch_analyser.dart';
+import '../analysers/biceps_curl_analyser.dart';
 import '../utils/landmark_validator.dart';
 import '../utils/preview_coordinate_mapper.dart';
 import '../utils/skeleton_bounding_box.dart';
@@ -201,6 +201,14 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
           ),
         ),
       );
+    } else if (state.exerciseType == ExerciseType.bicepsCurl) {
+      state = state.copyWith(
+        runtimeTuning: state.runtimeTuning.copyWith(
+          bicepsCurl: state.runtimeTuning.bicepsCurl.copyWith(
+            sessionScaleMultiplier: 1.0,
+          ),
+        ),
+      );
     }
     _applyTuningToCurrentAnalyser();
   }
@@ -242,6 +250,14 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       state = state.copyWith(
         runtimeTuning: state.runtimeTuning.copyWith(
           kneeRaise: state.runtimeTuning.kneeRaise.copyWith(
+            sessionScaleMultiplier: profile.sessionScaleMultiplier,
+          ),
+        ),
+      );
+    } else if (state.exerciseType == ExerciseType.bicepsCurl) {
+      state = state.copyWith(
+        runtimeTuning: state.runtimeTuning.copyWith(
+          bicepsCurl: state.runtimeTuning.bicepsCurl.copyWith(
             sessionScaleMultiplier: profile.sessionScaleMultiplier,
           ),
         ),
@@ -780,8 +796,8 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     _applyTuningToCurrentAnalyser();
   }
 
-  void updateCrunchTuning(CrunchRuntimeTuning tuning) {
-    final runtime = state.runtimeTuning.copyWith(crunch: tuning);
+  void updateBicepsCurlTuning(BicepsCurlRuntimeTuning tuning) {
+    final runtime = state.runtimeTuning.copyWith(bicepsCurl: tuning);
     state = state.copyWith(runtimeTuning: runtime);
     _applyTuningToCurrentAnalyser();
   }
@@ -798,8 +814,8 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
         updatePlankTuning(PlankRuntimeTuning.kDefaults);
       case ExerciseType.kneeRaise:
         updateKneeRaiseTuning(KneeRaiseRuntimeTuning.kDefaults);
-      case ExerciseType.crunch:
-        updateCrunchTuning(CrunchRuntimeTuning.kDefaults);
+      case ExerciseType.bicepsCurl:
+        updateBicepsCurlTuning(BicepsCurlRuntimeTuning.kDefaults);
     }
   }
 
@@ -815,8 +831,8 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
         return PlankAnalyser();
       case ExerciseType.kneeRaise:
         return KneeRaiseAnalyser();
-      case ExerciseType.crunch:
-        return CrunchAnalyser();
+      case ExerciseType.bicepsCurl:
+        return BicepsCurlAnalyser();
     }
   }
 
@@ -832,8 +848,8 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       (_analyser as PlankAnalyser).setTuning(tuning.plank);
     } else if (_analyser is KneeRaiseAnalyser) {
       (_analyser as KneeRaiseAnalyser).setTuning(tuning.kneeRaise);
-    } else if (_analyser is CrunchAnalyser) {
-      (_analyser as CrunchAnalyser).setTuning(tuning.crunch);
+    } else if (_analyser is BicepsCurlAnalyser) {
+      (_analyser as BicepsCurlAnalyser).setTuning(tuning.bicepsCurl);
     }
   }
 
