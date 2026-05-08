@@ -17,6 +17,7 @@ import '../analysers/knee_raise_analyser.dart';
 import '../analysers/biceps_curl_analyser.dart';
 import '../analysers/jumping_jack_analyser.dart';
 import '../analysers/lateral_raise_analyser.dart';
+import '../analysers/child_pose_analyser.dart';
 import '../utils/landmark_validator.dart';
 import '../utils/preview_coordinate_mapper.dart';
 import '../utils/skeleton_bounding_box.dart';
@@ -227,6 +228,14 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
           ),
         ),
       );
+    } else if (state.exerciseType == ExerciseType.childPose) {
+      state = state.copyWith(
+        runtimeTuning: state.runtimeTuning.copyWith(
+          childPose: state.runtimeTuning.childPose.copyWith(
+            sessionScaleMultiplier: 1.0,
+          ),
+        ),
+      );
     }
     _applyTuningToCurrentAnalyser();
   }
@@ -292,6 +301,14 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       state = state.copyWith(
         runtimeTuning: state.runtimeTuning.copyWith(
           lateralRaise: state.runtimeTuning.lateralRaise.copyWith(
+            sessionScaleMultiplier: profile.sessionScaleMultiplier,
+          ),
+        ),
+      );
+    } else if (state.exerciseType == ExerciseType.childPose) {
+      state = state.copyWith(
+        runtimeTuning: state.runtimeTuning.copyWith(
+          childPose: state.runtimeTuning.childPose.copyWith(
             sessionScaleMultiplier: profile.sessionScaleMultiplier,
           ),
         ),
@@ -469,6 +486,15 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
             minWidthFraction: calibratedMinWidthFraction,
             minHeightFraction: calibratedMinHeightFraction,
           )
+        : _analyser is ChildPoseAnalyser
+            ? LandmarkValidator.isChildPoseLikelyHuman(
+                map,
+                frameWidth: orientedFrameWidth,
+                frameHeight: orientedFrameHeight,
+                minConfidence: effectiveMinConfidence.clamp(0.25, 0.60),
+                minWidthFraction: calibratedMinWidthFraction.clamp(0.08, 0.16),
+                minHeightFraction: calibratedMinHeightFraction.clamp(0.10, 0.20),
+              )
         : _analyser is SquatAnalyser
             ? LandmarkValidator.isLikelyHumanPose(
                 map,
@@ -842,6 +868,12 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     _applyTuningToCurrentAnalyser();
   }
 
+  void updateChildPoseTuning(ChildPoseRuntimeTuning tuning) {
+    final runtime = state.runtimeTuning.copyWith(childPose: tuning);
+    state = state.copyWith(runtimeTuning: runtime);
+    _applyTuningToCurrentAnalyser();
+  }
+
   void resetCurrentExerciseTuning() {
     switch (state.exerciseType) {
       case ExerciseType.squat:
@@ -860,6 +892,8 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
         updateJumpingJackTuning(JumpingJackRuntimeTuning.kDefaults);
       case ExerciseType.lateralRaise:
         updateLateralRaiseTuning(LateralRaiseRuntimeTuning.kDefaults);
+      case ExerciseType.childPose:
+        updateChildPoseTuning(ChildPoseRuntimeTuning.kDefaults);
     }
   }
 
@@ -881,6 +915,8 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
         return JumpingJackAnalyser();
       case ExerciseType.lateralRaise:
         return LateralRaiseAnalyser();
+      case ExerciseType.childPose:
+        return ChildPoseAnalyser();
     }
   }
 
@@ -902,6 +938,8 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       (_analyser as JumpingJackAnalyser).setTuning(tuning.jumpingJack);
     } else if (_analyser is LateralRaiseAnalyser) {
       (_analyser as LateralRaiseAnalyser).setTuning(tuning.lateralRaise);
+    } else if (_analyser is ChildPoseAnalyser) {
+      (_analyser as ChildPoseAnalyser).setTuning(tuning.childPose);
     }
   }
 

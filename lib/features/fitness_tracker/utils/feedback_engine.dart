@@ -163,6 +163,22 @@ class FeedbackEngine {
           default:
             return 'Perform controlled lateral raises';
         }
+      case ExerciseType.childPose:
+        switch (phase) {
+          case 'Ready':
+            return 'Start kneeling and begin sitting your hips back';
+          case 'Entering':
+            return 'Fold your chest down and reach long through your arms';
+          case 'Exiting':
+            return 'Ease out slowly and reset for the next hold';
+          default:
+            if (phase.startsWith('Holding')) {
+              return score >= 80
+                  ? 'Hold steady and keep breathing'
+                  : 'Relax deeper and sit back toward your heels';
+            }
+            return 'Settle into Child Pose with control';
+        }
     }
   }
 

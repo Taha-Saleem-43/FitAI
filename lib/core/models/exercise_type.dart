@@ -9,6 +9,7 @@ enum ExerciseType {
   bicepsCurl,
   jumpingJack,
   lateralRaise,
+  childPose,
 }
 
 extension ExerciseTypeX on ExerciseType {
@@ -25,11 +26,13 @@ extension ExerciseTypeX on ExerciseType {
       case ExerciseType.kneeRaise:
         return 'Standing Knee Raise';
       case ExerciseType.bicepsCurl:
-        return 'Dumbbell Biceps Curl';
+        return 'Biceps Curl';
       case ExerciseType.jumpingJack:
         return 'Jumping Jack';
       case ExerciseType.lateralRaise:
         return 'Lateral Raise';
+      case ExerciseType.childPose:
+        return 'Child Pose';
     }
   }
 
@@ -51,6 +54,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'FitAI Jumping Jack Tracker';
       case ExerciseType.lateralRaise:
         return 'FitAI Lateral Raise Tracker';
+      case ExerciseType.childPose:
+        return 'FitAI Child Pose Tracker';
     }
   }
 
@@ -72,6 +77,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'Phone placement: front view, keep your full body visible from head to toe';
       case ExerciseType.lateralRaise:
         return 'Phone placement: front view, keep shoulders, elbows, and wrists clearly visible';
+      case ExerciseType.childPose:
+        return 'Phone placement: side view, keep one full body side visible from shoulder to ankle';
     }
   }
 
@@ -93,6 +100,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'Front view, keep your whole body visible and centered in frame';
       case ExerciseType.lateralRaise:
         return 'Front view, stand tall, and keep both arms fully visible';
+      case ExerciseType.childPose:
+        return 'Side view, kneel centered, and keep your shoulder, hip, knee, and ankle visible';
     }
   }
 
@@ -114,6 +123,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'Spread';
       case ExerciseType.lateralRaise:
         return 'Raise Level';
+      case ExerciseType.childPose:
+        return 'Hold Depth';
     }
   }
 
@@ -136,6 +147,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'assets/videos/jumping_jack.mp4';
       case ExerciseType.lateralRaise:
         return 'assets/videos/Lateral_raises.mp4';
+      case ExerciseType.childPose:
+        return 'assets/videos/Child_pose.mp4';
     }
   }
 
@@ -154,6 +167,7 @@ extension ExerciseTypeX on ExerciseType {
       case ExerciseType.bicepsCurl:
       case ExerciseType.jumpingJack:
       case ExerciseType.lateralRaise:
+      case ExerciseType.childPose:
         return Icons.sports_gymnastics;
     }
   }
@@ -176,6 +190,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'Full-body cardio • Arms, shoulders, and legs';
       case ExerciseType.lateralRaise:
         return 'Shoulder isolation • Side delts and upper back';
+      case ExerciseType.childPose:
+        return 'Mobility & recovery • Hips, spine, and shoulders';
     }
   }
 
@@ -197,6 +213,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'A classic full-body cardio movement that opens and closes your arms and legs together. Jumping jacks build rhythm, coordination, and conditioning while remaining easy to track in real time.';
       case ExerciseType.lateralRaise:
         return 'A controlled shoulder-isolation exercise where both arms are raised out to the sides. Lateral raises are ideal for tracking balanced arm motion and shoulder control.';
+      case ExerciseType.childPose:
+        return 'A restorative kneeling fold that lengthens the spine, opens the hips, and encourages calm breathing. Child Pose works well as a hold-based movement for mobility, recovery, and posture awareness.';
     }
   }
 
@@ -233,7 +251,7 @@ extension ExerciseTypeX on ExerciseType {
           'Extend your legs back, balancing on the balls of your feet.',
           'Form a straight line from head to heels — squeeze glutes, brace core.',
           'Keep your neck neutral by gazing slightly ahead of your hands.',
-          'Breathe steadily and hold the position — don\'t let your hips drop or pike.',
+          'Hold the position steadily for 10 seconds. 1 rep = one stable 10-second hold with good form.',
         ];
       case ExerciseType.kneeRaise:
         return const [
@@ -266,6 +284,14 @@ extension ExerciseTypeX on ExerciseType {
           'Pause briefly at the top without shrugging your shoulders.',
           'Lower both arms slowly back to the start position.',
           'Move with control and keep both arms lifting evenly.',
+        ];
+      case ExerciseType.childPose:
+        return const [
+          'Start kneeling on the floor with your knees comfortably apart and your big toes touching.',
+          'Sit your hips back toward your heels and reach your arms forward.',
+          'Fold your torso down between your thighs and relax your chest toward the floor.',
+          'Hold the position steadily for 5 seconds. 1 rep equals one stable 5 second hold with proper form.',
+          'After the full hold is complete, rise back up gently and repeat for the next rep.',
         ];
     }
   }

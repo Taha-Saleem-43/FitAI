@@ -216,3 +216,22 @@ class LateralRaiseThresholds {
   /// Side-to-side arm raise imbalance tolerance.
   static const double sideImbalanceTolerance = 0.22;
 }
+
+class ChildPoseThresholds {
+  /// Minimum confidence score for landmarks used by child-pose tracking.
+  static const double landmarkMinConfidence = 0.35;
+
+  /// Hip angle at shoulder -> hip -> knee should stay below this to confirm
+  /// the torso is folded back into the pose.
+  static const double maxHipFoldAngle = 92.0;
+
+  /// Knee angle at hip -> knee -> ankle should stay below this to confirm
+  /// the knees are bent deeply enough for the pose.
+  static const double maxKneeAngle = 98.0;
+
+  /// Normalized hip-to-heel distance. Lower means hips are closer to heels.
+  static const double maxHipToHeelDistance = 0.92;
+
+  /// Minimum stable hold duration before the state machine enters holding.
+  static const int minHoldSeconds = 5;
+}

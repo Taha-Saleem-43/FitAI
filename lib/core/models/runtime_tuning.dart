@@ -9,6 +9,7 @@ class RuntimeTuning {
   final BicepsCurlRuntimeTuning bicepsCurl;
   final JumpingJackRuntimeTuning jumpingJack;
   final LateralRaiseRuntimeTuning lateralRaise;
+  final ChildPoseRuntimeTuning childPose;
 
   const RuntimeTuning({
     required this.squat,
@@ -19,6 +20,7 @@ class RuntimeTuning {
     required this.bicepsCurl,
     required this.jumpingJack,
     required this.lateralRaise,
+    required this.childPose,
   });
 
   static const RuntimeTuning kDefaults = RuntimeTuning(
@@ -30,6 +32,7 @@ class RuntimeTuning {
     bicepsCurl: BicepsCurlRuntimeTuning.kDefaults,
     jumpingJack: JumpingJackRuntimeTuning.kDefaults,
     lateralRaise: LateralRaiseRuntimeTuning.kDefaults,
+    childPose: ChildPoseRuntimeTuning.kDefaults,
   );
 
   factory RuntimeTuning.defaults() {
@@ -42,6 +45,7 @@ class RuntimeTuning {
       bicepsCurl: BicepsCurlRuntimeTuning.defaults(),
       jumpingJack: JumpingJackRuntimeTuning.defaults(),
       lateralRaise: LateralRaiseRuntimeTuning.defaults(),
+      childPose: ChildPoseRuntimeTuning.defaults(),
     );
   }
 
@@ -54,6 +58,7 @@ class RuntimeTuning {
     BicepsCurlRuntimeTuning? bicepsCurl,
     JumpingJackRuntimeTuning? jumpingJack,
     LateralRaiseRuntimeTuning? lateralRaise,
+    ChildPoseRuntimeTuning? childPose,
   }) {
     return RuntimeTuning(
       squat: squat ?? this.squat,
@@ -64,6 +69,7 @@ class RuntimeTuning {
       bicepsCurl: bicepsCurl ?? this.bicepsCurl,
       jumpingJack: jumpingJack ?? this.jumpingJack,
       lateralRaise: lateralRaise ?? this.lateralRaise,
+      childPose: childPose ?? this.childPose,
     );
   }
 }
@@ -537,6 +543,58 @@ class LateralRaiseRuntimeTuning {
       minRepRangeSignal: minRepRangeSignal ?? this.minRepRangeSignal,
       topLiftMin: topLiftMin ?? this.topLiftMin,
       minElbowAngle: minElbowAngle ?? this.minElbowAngle,
+    );
+  }
+}
+
+class ChildPoseRuntimeTuning {
+  final double maxHipFoldAngle;
+  final double maxKneeAngle;
+  final double maxHipToHeelDistance;
+  final int minHoldSeconds;
+  final double sessionScaleMultiplier;
+
+  const ChildPoseRuntimeTuning({
+    required this.maxHipFoldAngle,
+    required this.maxKneeAngle,
+    required this.maxHipToHeelDistance,
+    required this.minHoldSeconds,
+    required this.sessionScaleMultiplier,
+  });
+
+  static const ChildPoseRuntimeTuning kDefaults = ChildPoseRuntimeTuning(
+    maxHipFoldAngle: ChildPoseThresholds.maxHipFoldAngle,
+    maxKneeAngle: ChildPoseThresholds.maxKneeAngle,
+    maxHipToHeelDistance: ChildPoseThresholds.maxHipToHeelDistance,
+    minHoldSeconds: ChildPoseThresholds.minHoldSeconds,
+    sessionScaleMultiplier: 1.0,
+  );
+
+  factory ChildPoseRuntimeTuning.defaults() {
+    return const ChildPoseRuntimeTuning(
+      maxHipFoldAngle: ChildPoseThresholds.maxHipFoldAngle,
+      maxKneeAngle: ChildPoseThresholds.maxKneeAngle,
+      maxHipToHeelDistance: ChildPoseThresholds.maxHipToHeelDistance,
+      minHoldSeconds: ChildPoseThresholds.minHoldSeconds,
+      sessionScaleMultiplier: 1.0,
+    );
+  }
+
+  ChildPoseRuntimeTuning copyWith({
+    double? maxHipFoldAngle,
+    double? maxKneeAngle,
+    double? maxHipToHeelDistance,
+    int? minHoldSeconds,
+    double? sessionScaleMultiplier,
+  }) {
+    return ChildPoseRuntimeTuning(
+      maxHipFoldAngle: maxHipFoldAngle ?? this.maxHipFoldAngle,
+      maxKneeAngle: maxKneeAngle ?? this.maxKneeAngle,
+      maxHipToHeelDistance:
+          maxHipToHeelDistance ?? this.maxHipToHeelDistance,
+      minHoldSeconds: minHoldSeconds ?? this.minHoldSeconds,
+      sessionScaleMultiplier:
+          sessionScaleMultiplier ?? this.sessionScaleMultiplier,
     );
   }
 }
