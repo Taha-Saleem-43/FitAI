@@ -122,6 +122,19 @@ class FeedbackEngine {
           default:
             return 'Lift one knee at a time with control';
         }
+      case ExerciseType.bicepsCurl:
+        switch (phase) {
+          case 'Ready':
+            return 'Stand tall and set your elbows close to your torso';
+          case 'Curling':
+            return 'Curl up smoothly without swinging your shoulders';
+          case 'Top':
+            return 'Squeeze at the top, then lower with control';
+          case 'Lowering':
+            return 'Lower fully to extension and keep elbows tucked';
+          default:
+            return 'Perform controlled dumbbell curls';
+        }
       case ExerciseType.jumpingJack:
         switch (phase) {
           case 'Ready':
@@ -136,6 +149,35 @@ class FeedbackEngine {
             return 'Bring your feet back together softly';
           default:
             return 'Move arms and legs together with rhythm';
+        }
+      case ExerciseType.lateralRaise:
+        switch (phase) {
+          case 'Ready':
+            return 'Stand tall and prepare to raise both arms';
+          case 'Raising':
+            return 'Lift both arms to shoulder level with control';
+          case 'Top':
+            return 'Hold briefly at the top and avoid shrugging';
+          case 'Lowering':
+            return 'Lower smoothly and keep both arms even';
+          default:
+            return 'Perform controlled lateral raises';
+        }
+      case ExerciseType.childPose:
+        switch (phase) {
+          case 'Ready':
+            return 'Start kneeling and begin sitting your hips back';
+          case 'Entering':
+            return 'Fold your chest down and reach long through your arms';
+          case 'Exiting':
+            return 'Ease out slowly and reset for the next hold';
+          default:
+            if (phase.startsWith('Holding')) {
+              return score >= 80
+                  ? 'Hold steady and keep breathing'
+                  : 'Relax deeper and sit back toward your heels';
+            }
+            return 'Settle into Child Pose with control';
         }
     }
   }

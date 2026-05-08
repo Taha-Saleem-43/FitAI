@@ -139,6 +139,26 @@ class KneeRaiseThresholds {
   static const double motionThreshold = 1.5;
 }
 
+class BicepsCurlThresholds {
+  /// Elbow angle below this means the curl reached the top/contracted position.
+  static const double elbowTopAngle = 62.0;
+
+  /// Elbow angle above this means the arm returned to the bottom/extended position.
+  static const double elbowDownAngle = 150.0;
+
+  /// Dead zone around transitions to reduce jitter-based flips.
+  static const double hysteresis = 6.0;
+
+  /// Minimum confidence score for landmarks used by curl detection.
+  static const double landmarkMinConfidence = 0.35;
+
+  /// Minimum wrist Y movement (pixels) used by motion gate.
+  static const double motionThreshold = 1.2;
+
+  /// Minimum elbow-angle range needed for a rep to count.
+  static const double minRepRangeAngle = 28.0;
+}
+
 class JumpingJackThresholds {
   /// Combined arm-and-leg spread below this = closed/start position.
   static const double spreadClosed = 0.24;
@@ -166,4 +186,52 @@ class JumpingJackThresholds {
 
   /// Side-to-side imbalance tolerance for arms and legs.
   static const double sideImbalanceTolerance = 0.30;
+}
+
+class LateralRaiseThresholds {
+  /// Combined raise signal below this = down/start position.
+  static const double raiseDownSignal = 0.13;
+
+  /// Combined raise signal above this = top position.
+  static const double raiseUpSignal = 0.38;
+
+  /// Dead zone around transitions to reduce jitter-triggered flips.
+  static const double hysteresis = 0.04;
+
+  /// Minimum signal range required to count a full rep.
+  static const double minRepRangeSignal = 0.18;
+
+  /// Minimum confidence score for shoulder/elbow/wrist landmarks.
+  static const double landmarkMinConfidence = 0.35;
+
+  /// Minimum wrist Y movement (pixels) used by motion gate.
+  static const double motionThreshold = 1.0;
+
+  /// At top position, wrists should be at least near shoulder level.
+  static const double topLiftMin = -0.02;
+
+  /// Keep elbow angle above this to avoid turning into curls.
+  static const double minElbowAngle = 142.0;
+
+  /// Side-to-side arm raise imbalance tolerance.
+  static const double sideImbalanceTolerance = 0.22;
+}
+
+class ChildPoseThresholds {
+  /// Minimum confidence score for landmarks used by child-pose tracking.
+  static const double landmarkMinConfidence = 0.35;
+
+  /// Hip angle at shoulder -> hip -> knee should stay below this to confirm
+  /// the torso is folded back into the pose.
+  static const double maxHipFoldAngle = 92.0;
+
+  /// Knee angle at hip -> knee -> ankle should stay below this to confirm
+  /// the knees are bent deeply enough for the pose.
+  static const double maxKneeAngle = 98.0;
+
+  /// Normalized hip-to-heel distance. Lower means hips are closer to heels.
+  static const double maxHipToHeelDistance = 0.92;
+
+  /// Minimum stable hold duration before the state machine enters holding.
+  static const int minHoldSeconds = 5;
 }

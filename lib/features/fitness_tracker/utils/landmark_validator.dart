@@ -228,6 +228,76 @@ class LandmarkValidator {
     return true;
   }
 
+  /// Looser side-view human-pose gate for Child Pose.
+  ///
+  /// Child Pose folds the torso over the legs, so the generic standing body
+  /// order check is too strict. This gate looks for one reliable side chain
+  /// with enough on-screen size to be a real person.
+  static bool isChildPoseLikelyHuman(
+    Map<PoseLandmarkType, PoseLandmark> landmarks, {
+    required int frameWidth,
+    required int frameHeight,
+    double minConfidence = 0.35,
+    double minWidthFraction = 0.08,
+    double minHeightFraction = 0.10,
+  }) {
+    if (frameWidth <= 0 || frameHeight <= 0) return false;
+
+    List<PoseLandmark>? sideChain(
+      PoseLandmarkType shoulder,
+      PoseLandmarkType hip,
+      PoseLandmarkType knee,
+      PoseLandmarkType ankle,
+    ) {
+      final points = [
+        landmarks[shoulder],
+        landmarks[hip],
+        landmarks[knee],
+        landmarks[ankle],
+      ];
+
+      for (final point in points) {
+        if (point == null) return null;
+        if (point.likelihood < minConfidence) return null;
+      }
+      return points.whereType<PoseLandmark>().toList();
+    }
+
+    final chain =
+        sideChain(
+          PoseLandmarkType.leftShoulder,
+          PoseLandmarkType.leftHip,
+          PoseLandmarkType.leftKnee,
+          PoseLandmarkType.leftAnkle,
+        ) ??
+        sideChain(
+          PoseLandmarkType.rightShoulder,
+          PoseLandmarkType.rightHip,
+          PoseLandmarkType.rightKnee,
+          PoseLandmarkType.rightAnkle,
+        );
+
+    if (chain == null || chain.length < 4) return false;
+
+    var minX = chain.first.x;
+    var maxX = chain.first.x;
+    var minY = chain.first.y;
+    var maxY = chain.first.y;
+    for (final point in chain.skip(1)) {
+      if (point.x < minX) minX = point.x;
+      if (point.x > maxX) maxX = point.x;
+      if (point.y < minY) minY = point.y;
+      if (point.y > maxY) maxY = point.y;
+    }
+
+    final width = (maxX - minX).abs();
+    final height = (maxY - minY).abs();
+    if (width < frameWidth * minWidthFraction) return false;
+    if (height < frameHeight * minHeightFraction) return false;
+
+    return true;
+  }
+
   /// Returns true only if lunge-critical landmarks are present
   /// and the legs appear separated enough for side-view tracking.
   static bool isLungeFrameValid(
@@ -307,6 +377,29 @@ class LandmarkValidator {
     return true;
   }
 
+  /// Returns true only if one arm chain is visible/reliable for biceps curls.
+  static bool isBicepsCurlFrameValid(
+    Map<PoseLandmarkType, PoseLandmark> landmarks,
+  ) {
+    return _visiblePushupArmChain(
+              landmarks,
+              PoseLandmarkType.leftShoulder,
+              PoseLandmarkType.leftElbow,
+              PoseLandmarkType.leftWrist,
+              minConfidence: BicepsCurlThresholds.landmarkMinConfidence,
+            ) !=
+            null ||
+        _visiblePushupArmChain(
+              landmarks,
+              PoseLandmarkType.rightShoulder,
+              PoseLandmarkType.rightElbow,
+              PoseLandmarkType.rightWrist,
+              minConfidence: BicepsCurlThresholds.landmarkMinConfidence,
+            ) !=
+            null;
+
+  }
+
   /// Returns true only if jumping-jack critical landmarks are present and reliable.
   static bool isJumpingJackFrameValid(
     Map<PoseLandmarkType, PoseLandmark> landmarks,
@@ -330,6 +423,67 @@ class LandmarkValidator {
       }
     }
     return true;
+  }
+
+  /// Returns true only if shoulder-elbow-wrist landmarks are present and reliable.
+  static bool isLateralRaiseFrameValid(
+    Map<PoseLandmarkType, PoseLandmark> landmarks,
+  ) {
+    return _visiblePushupArmChain(
+              landmarks,
+              PoseLandmarkType.leftShoulder,
+              PoseLandmarkType.leftElbow,
+              PoseLandmarkType.leftWrist,
+              minConfidence: LateralRaiseThresholds.landmarkMinConfidence,
+            ) !=
+            null ||
+        _visiblePushupArmChain(
+              landmarks,
+              PoseLandmarkType.rightShoulder,
+              PoseLandmarkType.rightElbow,
+              PoseLandmarkType.rightWrist,
+              minConfidence: LateralRaiseThresholds.landmarkMinConfidence,
+            ) !=
+            null;
+  }
+
+  /// Returns true only if one full side chain is visible for child-pose tracking.
+  static bool isChildPoseFrameValid(
+    Map<PoseLandmarkType, PoseLandmark> landmarks,
+  ) {
+    bool sideOk(
+      PoseLandmarkType shoulder,
+      PoseLandmarkType hip,
+      PoseLandmarkType knee,
+      PoseLandmarkType ankle,
+    ) {
+      final values = [
+        landmarks[shoulder],
+        landmarks[hip],
+        landmarks[knee],
+        landmarks[ankle],
+      ];
+      for (final landmark in values) {
+        if (landmark == null) return false;
+        if (landmark.likelihood < ChildPoseThresholds.landmarkMinConfidence) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    return sideOk(
+          PoseLandmarkType.leftShoulder,
+          PoseLandmarkType.leftHip,
+          PoseLandmarkType.leftKnee,
+          PoseLandmarkType.leftAnkle,
+        ) ||
+        sideOk(
+          PoseLandmarkType.rightShoulder,
+          PoseLandmarkType.rightHip,
+          PoseLandmarkType.rightKnee,
+          PoseLandmarkType.rightAnkle,
+        );
   }
 
   /// Full body check used on the camera setup screen

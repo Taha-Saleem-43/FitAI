@@ -14,7 +14,10 @@ import '../analysers/squat_analyser.dart';
 import '../analysers/lunge_analyser.dart';
 import '../analysers/plank_analyser.dart';
 import '../analysers/knee_raise_analyser.dart';
+import '../analysers/biceps_curl_analyser.dart';
 import '../analysers/jumping_jack_analyser.dart';
+import '../analysers/lateral_raise_analyser.dart';
+import '../analysers/child_pose_analyser.dart';
 import '../utils/landmark_validator.dart';
 import '../utils/preview_coordinate_mapper.dart';
 import '../utils/skeleton_bounding_box.dart';
@@ -201,10 +204,34 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
           ),
         ),
       );
+    } else if (state.exerciseType == ExerciseType.bicepsCurl) {
+      state = state.copyWith(
+        runtimeTuning: state.runtimeTuning.copyWith(
+          bicepsCurl: state.runtimeTuning.bicepsCurl.copyWith(
+            sessionScaleMultiplier: 1.0,
+          ),
+        ),
+      );
     } else if (state.exerciseType == ExerciseType.jumpingJack) {
       state = state.copyWith(
         runtimeTuning: state.runtimeTuning.copyWith(
           jumpingJack: state.runtimeTuning.jumpingJack.copyWith(
+            sessionScaleMultiplier: 1.0,
+          ),
+        ),
+      );
+    } else if (state.exerciseType == ExerciseType.lateralRaise) {
+      state = state.copyWith(
+        runtimeTuning: state.runtimeTuning.copyWith(
+          lateralRaise: state.runtimeTuning.lateralRaise.copyWith(
+            sessionScaleMultiplier: 1.0,
+          ),
+        ),
+      );
+    } else if (state.exerciseType == ExerciseType.childPose) {
+      state = state.copyWith(
+        runtimeTuning: state.runtimeTuning.copyWith(
+          childPose: state.runtimeTuning.childPose.copyWith(
             sessionScaleMultiplier: 1.0,
           ),
         ),
@@ -254,10 +281,34 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
           ),
         ),
       );
+    } else if (state.exerciseType == ExerciseType.bicepsCurl) {
+      state = state.copyWith(
+        runtimeTuning: state.runtimeTuning.copyWith(
+          bicepsCurl: state.runtimeTuning.bicepsCurl.copyWith(
+            sessionScaleMultiplier: profile.sessionScaleMultiplier,
+          ),
+        ),
+      );
     } else if (state.exerciseType == ExerciseType.jumpingJack) {
       state = state.copyWith(
         runtimeTuning: state.runtimeTuning.copyWith(
           jumpingJack: state.runtimeTuning.jumpingJack.copyWith(
+            sessionScaleMultiplier: profile.sessionScaleMultiplier,
+          ),
+        ),
+      );
+    } else if (state.exerciseType == ExerciseType.lateralRaise) {
+      state = state.copyWith(
+        runtimeTuning: state.runtimeTuning.copyWith(
+          lateralRaise: state.runtimeTuning.lateralRaise.copyWith(
+            sessionScaleMultiplier: profile.sessionScaleMultiplier,
+          ),
+        ),
+      );
+    } else if (state.exerciseType == ExerciseType.childPose) {
+      state = state.copyWith(
+        runtimeTuning: state.runtimeTuning.copyWith(
+          childPose: state.runtimeTuning.childPose.copyWith(
             sessionScaleMultiplier: profile.sessionScaleMultiplier,
           ),
         ),
@@ -435,6 +486,15 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
             minWidthFraction: calibratedMinWidthFraction,
             minHeightFraction: calibratedMinHeightFraction,
           )
+        : _analyser is ChildPoseAnalyser
+            ? LandmarkValidator.isChildPoseLikelyHuman(
+                map,
+                frameWidth: orientedFrameWidth,
+                frameHeight: orientedFrameHeight,
+                minConfidence: effectiveMinConfidence.clamp(0.25, 0.60),
+                minWidthFraction: calibratedMinWidthFraction.clamp(0.08, 0.16),
+                minHeightFraction: calibratedMinHeightFraction.clamp(0.10, 0.20),
+              )
         : _analyser is SquatAnalyser
             ? LandmarkValidator.isLikelyHumanPose(
                 map,
@@ -796,6 +856,24 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     _applyTuningToCurrentAnalyser();
   }
 
+  void updateBicepsCurlTuning(BicepsCurlRuntimeTuning tuning) {
+    final runtime = state.runtimeTuning.copyWith(bicepsCurl: tuning);
+    state = state.copyWith(runtimeTuning: runtime);
+    _applyTuningToCurrentAnalyser();
+  }
+
+  void updateLateralRaiseTuning(LateralRaiseRuntimeTuning tuning) {
+    final runtime = state.runtimeTuning.copyWith(lateralRaise: tuning);
+    state = state.copyWith(runtimeTuning: runtime);
+    _applyTuningToCurrentAnalyser();
+  }
+
+  void updateChildPoseTuning(ChildPoseRuntimeTuning tuning) {
+    final runtime = state.runtimeTuning.copyWith(childPose: tuning);
+    state = state.copyWith(runtimeTuning: runtime);
+    _applyTuningToCurrentAnalyser();
+  }
+
   void resetCurrentExerciseTuning() {
     switch (state.exerciseType) {
       case ExerciseType.squat:
@@ -808,8 +886,14 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
         updatePlankTuning(PlankRuntimeTuning.kDefaults);
       case ExerciseType.kneeRaise:
         updateKneeRaiseTuning(KneeRaiseRuntimeTuning.kDefaults);
+      case ExerciseType.bicepsCurl:
+        updateBicepsCurlTuning(BicepsCurlRuntimeTuning.kDefaults);
       case ExerciseType.jumpingJack:
         updateJumpingJackTuning(JumpingJackRuntimeTuning.kDefaults);
+      case ExerciseType.lateralRaise:
+        updateLateralRaiseTuning(LateralRaiseRuntimeTuning.kDefaults);
+      case ExerciseType.childPose:
+        updateChildPoseTuning(ChildPoseRuntimeTuning.kDefaults);
     }
   }
 
@@ -825,8 +909,14 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
         return PlankAnalyser();
       case ExerciseType.kneeRaise:
         return KneeRaiseAnalyser();
+      case ExerciseType.bicepsCurl:
+        return BicepsCurlAnalyser();
       case ExerciseType.jumpingJack:
         return JumpingJackAnalyser();
+      case ExerciseType.lateralRaise:
+        return LateralRaiseAnalyser();
+      case ExerciseType.childPose:
+        return ChildPoseAnalyser();
     }
   }
 
@@ -842,8 +932,14 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       (_analyser as PlankAnalyser).setTuning(tuning.plank);
     } else if (_analyser is KneeRaiseAnalyser) {
       (_analyser as KneeRaiseAnalyser).setTuning(tuning.kneeRaise);
+    } else if (_analyser is BicepsCurlAnalyser) {
+      (_analyser as BicepsCurlAnalyser).setTuning(tuning.bicepsCurl);
     } else if (_analyser is JumpingJackAnalyser) {
       (_analyser as JumpingJackAnalyser).setTuning(tuning.jumpingJack);
+    } else if (_analyser is LateralRaiseAnalyser) {
+      (_analyser as LateralRaiseAnalyser).setTuning(tuning.lateralRaise);
+    } else if (_analyser is ChildPoseAnalyser) {
+      (_analyser as ChildPoseAnalyser).setTuning(tuning.childPose);
     }
   }
 
