@@ -8,6 +8,7 @@ enum ExerciseType {
   kneeRaise,
   bicepsCurl,
   jumpingJack,
+  lateralRaise,
 }
 
 extension ExerciseTypeX on ExerciseType {
@@ -27,6 +28,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'Dumbbell Biceps Curl';
       case ExerciseType.jumpingJack:
         return 'Jumping Jack';
+      case ExerciseType.lateralRaise:
+        return 'Lateral Raise';
     }
   }
 
@@ -46,6 +49,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'FitAI Biceps Curl Tracker';
       case ExerciseType.jumpingJack:
         return 'FitAI Jumping Jack Tracker';
+      case ExerciseType.lateralRaise:
+        return 'FitAI Lateral Raise Tracker';
     }
   }
 
@@ -65,6 +70,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'Phone placement: front or slight side view, keep shoulder to wrist clearly visible';
       case ExerciseType.jumpingJack:
         return 'Phone placement: front view, keep your full body visible from head to toe';
+      case ExerciseType.lateralRaise:
+        return 'Phone placement: front view, keep shoulders, elbows, and wrists clearly visible';
     }
   }
 
@@ -84,6 +91,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'Front or slight side view, keep elbows visible and curl with control';
       case ExerciseType.jumpingJack:
         return 'Front view, keep your whole body visible and centered in frame';
+      case ExerciseType.lateralRaise:
+        return 'Front view, stand tall, and keep both arms fully visible';
     }
   }
 
@@ -103,6 +112,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'Elbow Angle';
       case ExerciseType.jumpingJack:
         return 'Spread';
+      case ExerciseType.lateralRaise:
+        return 'Raise Level';
     }
   }
 
@@ -123,6 +134,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'assets/videos/Bicep.mp4';
       case ExerciseType.jumpingJack:
         return 'assets/videos/jumping_jack.mp4';
+      case ExerciseType.lateralRaise:
+        return 'assets/videos/Lateral_raises.mp4';
     }
   }
 
@@ -140,6 +153,7 @@ extension ExerciseTypeX on ExerciseType {
         return Icons.directions_run;
       case ExerciseType.bicepsCurl:
       case ExerciseType.jumpingJack:
+      case ExerciseType.lateralRaise:
         return Icons.sports_gymnastics;
     }
   }
@@ -160,6 +174,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'Arm strength • Biceps & forearms';
       case ExerciseType.jumpingJack:
         return 'Full-body cardio • Arms, shoulders, and legs';
+      case ExerciseType.lateralRaise:
+        return 'Shoulder isolation • Side delts and upper back';
     }
   }
 
@@ -179,6 +195,8 @@ extension ExerciseTypeX on ExerciseType {
         return 'A focused upper-arm movement that strengthens your biceps and improves elbow flexion control. Dumbbell curls are easy to scale and ideal for clean rep tracking.';
       case ExerciseType.jumpingJack:
         return 'A classic full-body cardio movement that opens and closes your arms and legs together. Jumping jacks build rhythm, coordination, and conditioning while remaining easy to track in real time.';
+      case ExerciseType.lateralRaise:
+        return 'A controlled shoulder-isolation exercise where both arms are raised out to the sides. Lateral raises are ideal for tracking balanced arm motion and shoulder control.';
     }
   }
 
@@ -240,6 +258,14 @@ extension ExerciseTypeX on ExerciseType {
           'Reach tall at the top and keep your core braced.',
           'Jump back to the start with control and land softly.',
           'Keep a steady rhythm and move both arms and legs together.',
+        ];
+      case ExerciseType.lateralRaise:
+        return const [
+          'Stand tall with a light dumbbell in each hand and arms by your sides.',
+          'Keep a soft elbow bend and raise both arms out to shoulder height.',
+          'Pause briefly at the top without shrugging your shoulders.',
+          'Lower both arms slowly back to the start position.',
+          'Move with control and keep both arms lifting evenly.',
         ];
     }
   }

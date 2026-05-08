@@ -187,3 +187,32 @@ class JumpingJackThresholds {
   /// Side-to-side imbalance tolerance for arms and legs.
   static const double sideImbalanceTolerance = 0.30;
 }
+
+class LateralRaiseThresholds {
+  /// Combined raise signal below this = down/start position.
+  static const double raiseDownSignal = 0.13;
+
+  /// Combined raise signal above this = top position.
+  static const double raiseUpSignal = 0.38;
+
+  /// Dead zone around transitions to reduce jitter-triggered flips.
+  static const double hysteresis = 0.04;
+
+  /// Minimum signal range required to count a full rep.
+  static const double minRepRangeSignal = 0.18;
+
+  /// Minimum confidence score for shoulder/elbow/wrist landmarks.
+  static const double landmarkMinConfidence = 0.35;
+
+  /// Minimum wrist Y movement (pixels) used by motion gate.
+  static const double motionThreshold = 1.0;
+
+  /// At top position, wrists should be at least near shoulder level.
+  static const double topLiftMin = -0.02;
+
+  /// Keep elbow angle above this to avoid turning into curls.
+  static const double minElbowAngle = 142.0;
+
+  /// Side-to-side arm raise imbalance tolerance.
+  static const double sideImbalanceTolerance = 0.22;
+}

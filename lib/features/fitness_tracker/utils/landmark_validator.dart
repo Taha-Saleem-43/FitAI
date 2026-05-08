@@ -355,6 +355,28 @@ class LandmarkValidator {
     return true;
   }
 
+  /// Returns true only if shoulder-elbow-wrist landmarks are present and reliable.
+  static bool isLateralRaiseFrameValid(
+    Map<PoseLandmarkType, PoseLandmark> landmarks,
+  ) {
+    return _visiblePushupArmChain(
+              landmarks,
+              PoseLandmarkType.leftShoulder,
+              PoseLandmarkType.leftElbow,
+              PoseLandmarkType.leftWrist,
+              minConfidence: LateralRaiseThresholds.landmarkMinConfidence,
+            ) !=
+            null ||
+        _visiblePushupArmChain(
+              landmarks,
+              PoseLandmarkType.rightShoulder,
+              PoseLandmarkType.rightElbow,
+              PoseLandmarkType.rightWrist,
+              minConfidence: LateralRaiseThresholds.landmarkMinConfidence,
+            ) !=
+            null;
+  }
+
   /// Full body check used on the camera setup screen
   /// before the session starts.
   static bool isFullBodyVisible(

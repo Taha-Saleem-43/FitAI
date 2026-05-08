@@ -150,6 +150,19 @@ class FeedbackEngine {
           default:
             return 'Move arms and legs together with rhythm';
         }
+      case ExerciseType.lateralRaise:
+        switch (phase) {
+          case 'Ready':
+            return 'Stand tall and prepare to raise both arms';
+          case 'Raising':
+            return 'Lift both arms to shoulder level with control';
+          case 'Top':
+            return 'Hold briefly at the top and avoid shrugging';
+          case 'Lowering':
+            return 'Lower smoothly and keep both arms even';
+          default:
+            return 'Perform controlled lateral raises';
+        }
     }
   }
 

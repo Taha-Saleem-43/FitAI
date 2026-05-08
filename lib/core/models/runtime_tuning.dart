@@ -8,6 +8,7 @@ class RuntimeTuning {
   final KneeRaiseRuntimeTuning kneeRaise;
   final BicepsCurlRuntimeTuning bicepsCurl;
   final JumpingJackRuntimeTuning jumpingJack;
+  final LateralRaiseRuntimeTuning lateralRaise;
 
   const RuntimeTuning({
     required this.squat,
@@ -17,6 +18,7 @@ class RuntimeTuning {
     required this.kneeRaise,
     required this.bicepsCurl,
     required this.jumpingJack,
+    required this.lateralRaise,
   });
 
   static const RuntimeTuning kDefaults = RuntimeTuning(
@@ -27,6 +29,7 @@ class RuntimeTuning {
     kneeRaise: KneeRaiseRuntimeTuning.kDefaults,
     bicepsCurl: BicepsCurlRuntimeTuning.kDefaults,
     jumpingJack: JumpingJackRuntimeTuning.kDefaults,
+    lateralRaise: LateralRaiseRuntimeTuning.kDefaults,
   );
 
   factory RuntimeTuning.defaults() {
@@ -38,6 +41,7 @@ class RuntimeTuning {
       kneeRaise: KneeRaiseRuntimeTuning.defaults(),
       bicepsCurl: BicepsCurlRuntimeTuning.defaults(),
       jumpingJack: JumpingJackRuntimeTuning.defaults(),
+      lateralRaise: LateralRaiseRuntimeTuning.defaults(),
     );
   }
 
@@ -49,6 +53,7 @@ class RuntimeTuning {
     KneeRaiseRuntimeTuning? kneeRaise,
     BicepsCurlRuntimeTuning? bicepsCurl,
     JumpingJackRuntimeTuning? jumpingJack,
+    LateralRaiseRuntimeTuning? lateralRaise,
   }) {
     return RuntimeTuning(
       squat: squat ?? this.squat,
@@ -58,6 +63,7 @@ class RuntimeTuning {
       kneeRaise: kneeRaise ?? this.kneeRaise,
       bicepsCurl: bicepsCurl ?? this.bicepsCurl,
       jumpingJack: jumpingJack ?? this.jumpingJack,
+      lateralRaise: lateralRaise ?? this.lateralRaise,
     );
   }
 }
@@ -463,6 +469,74 @@ class JumpingJackRuntimeTuning {
       minRepRangeSpread: minRepRangeSpread ?? this.minRepRangeSpread,
       topArmLift: topArmLift ?? this.topArmLift,
       topLegSpread: topLegSpread ?? this.topLegSpread,
+    );
+  }
+}
+
+class LateralRaiseRuntimeTuning {
+  final double raiseUpSignal;
+  final double raiseDownSignal;
+  final double hysteresis;
+  final double motionGateMultiplier;
+  final double sessionScaleMultiplier;
+  final double minRepRangeSignal;
+  final double topLiftMin;
+  final double minElbowAngle;
+
+  const LateralRaiseRuntimeTuning({
+    required this.raiseUpSignal,
+    required this.raiseDownSignal,
+    required this.hysteresis,
+    required this.motionGateMultiplier,
+    required this.sessionScaleMultiplier,
+    required this.minRepRangeSignal,
+    required this.topLiftMin,
+    required this.minElbowAngle,
+  });
+
+  static const LateralRaiseRuntimeTuning kDefaults = LateralRaiseRuntimeTuning(
+    raiseUpSignal: LateralRaiseThresholds.raiseUpSignal,
+    raiseDownSignal: LateralRaiseThresholds.raiseDownSignal,
+    hysteresis: LateralRaiseThresholds.hysteresis,
+    motionGateMultiplier: 1.0,
+    sessionScaleMultiplier: 1.0,
+    minRepRangeSignal: LateralRaiseThresholds.minRepRangeSignal,
+    topLiftMin: LateralRaiseThresholds.topLiftMin,
+    minElbowAngle: LateralRaiseThresholds.minElbowAngle,
+  );
+
+  factory LateralRaiseRuntimeTuning.defaults() {
+    return const LateralRaiseRuntimeTuning(
+      raiseUpSignal: LateralRaiseThresholds.raiseUpSignal,
+      raiseDownSignal: LateralRaiseThresholds.raiseDownSignal,
+      hysteresis: LateralRaiseThresholds.hysteresis,
+      motionGateMultiplier: 1.0,
+      sessionScaleMultiplier: 1.0,
+      minRepRangeSignal: LateralRaiseThresholds.minRepRangeSignal,
+      topLiftMin: LateralRaiseThresholds.topLiftMin,
+      minElbowAngle: LateralRaiseThresholds.minElbowAngle,
+    );
+  }
+
+  LateralRaiseRuntimeTuning copyWith({
+    double? raiseUpSignal,
+    double? raiseDownSignal,
+    double? hysteresis,
+    double? motionGateMultiplier,
+    double? sessionScaleMultiplier,
+    double? minRepRangeSignal,
+    double? topLiftMin,
+    double? minElbowAngle,
+  }) {
+    return LateralRaiseRuntimeTuning(
+      raiseUpSignal: raiseUpSignal ?? this.raiseUpSignal,
+      raiseDownSignal: raiseDownSignal ?? this.raiseDownSignal,
+      hysteresis: hysteresis ?? this.hysteresis,
+      motionGateMultiplier: motionGateMultiplier ?? this.motionGateMultiplier,
+      sessionScaleMultiplier: sessionScaleMultiplier ?? this.sessionScaleMultiplier,
+      minRepRangeSignal: minRepRangeSignal ?? this.minRepRangeSignal,
+      topLiftMin: topLiftMin ?? this.topLiftMin,
+      minElbowAngle: minElbowAngle ?? this.minElbowAngle,
     );
   }
 }
