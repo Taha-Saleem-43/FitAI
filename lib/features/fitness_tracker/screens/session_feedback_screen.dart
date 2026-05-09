@@ -1,30 +1,65 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/models/session_result.dart';
 import '../../../core/theme/app_theme.dart';
+import '../providers/session_firebase_provider.dart';
 
-class SessionFeedbackScreen extends StatelessWidget {
+class SessionFeedbackScreen extends ConsumerStatefulWidget {
   final SessionResult session;
 
   const SessionFeedbackScreen({super.key, required this.session});
 
   @override
+  ConsumerState<SessionFeedbackScreen> createState() =>
+      _SessionFeedbackScreenState();
+}
+
+class _SessionFeedbackScreenState extends ConsumerState<SessionFeedbackScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Auto-save session to Firebase when screen loads
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _autoSaveSession();
+    });
+  }
+
+  Future<void> _autoSaveSession() async {
+    try {
+      ref.read(saveSessionProvider(widget.session));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error saving session: $e'),
+            backgroundColor: AppColors.danger,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          tooltip: 'Back',
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go('/');
-            }
-          },
-        ),
+    return PopScope(
+      canPop: true,
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_rounded),
+            tooltip: 'Back',
+            onPressed: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go('/');
+              }
+            },
+          ),
         title: const Text('Session Summary'),
       ),
       body: SafeArea(
@@ -40,7 +75,7 @@ class SessionFeedbackScreen extends StatelessWidget {
             const SizedBox(height: 20),
             _buildMainFocus(),
             const SizedBox(height: 20),
-            if (session.topMistakes.isNotEmpty) ...[
+            if (widget.session.topMistakes.isNotEmpty) ...[
               _buildTopMistakes(),
               const SizedBox(height: 20),
             ],
@@ -49,6 +84,7 @@ class SessionFeedbackScreen extends StatelessWidget {
             _buildActionButtons(context),
           ],
         ),
+      ),
       ),
     );
   }
@@ -74,7 +110,7 @@ class SessionFeedbackScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            session.exerciseType,
+            widget.session.exerciseType,
             style: const TextStyle(
               color: Colors.white70,
               fontSize: 14,
@@ -92,7 +128,7 @@ class SessionFeedbackScreen extends StatelessWidget {
         Expanded(
           child: _buildStatCard(
             label: 'Total Reps',
-            value: '${session.totalReps}',
+            value: '${widget.session.totalReps}',
             icon: Icons.repeat_rounded,
           ),
         ),
@@ -100,7 +136,7 @@ class SessionFeedbackScreen extends StatelessWidget {
         Expanded(
           child: _buildStatCard(
             label: 'Form Score',
-            value: '${session.averageFormScore}',
+            value: '${widget.session.averageFormScore}',
             suffix: '/100',
             icon: Icons.assessment_rounded,
           ),
@@ -194,7 +230,7 @@ class SessionFeedbackScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            session.repQualitySummary,
+            widget.session.repQualitySummary,
             style: const TextStyle(
               color: AppColors.textPrimary,
               fontSize: 14,
@@ -234,7 +270,7 @@ class SessionFeedbackScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            session.mainFocus,
+            widget.session.mainFocus,
             style: const TextStyle(
               color: AppColors.textPrimary,
               fontSize: 14,
@@ -275,9 +311,9 @@ class SessionFeedbackScreen extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (int i = 0; i < session.topMistakes.length; i++)
+              for (int i = 0; i < widget.session.topMistakes.length; i++)
                 Padding(
-                  padding: EdgeInsets.only(bottom: i < session.topMistakes.length - 1 ? 10 : 0),
+                  padding: EdgeInsets.only(bottom: i < widget.session.topMistakes.length - 1 ? 10 : 0),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -302,7 +338,7 @@ class SessionFeedbackScreen extends StatelessWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          session.topMistakes[i],
+                          widget.session.topMistakes[i],
                           style: const TextStyle(
                             color: AppColors.textPrimary,
                             fontSize: 13,
@@ -321,11 +357,11 @@ class SessionFeedbackScreen extends StatelessWidget {
   }
 
   Widget _buildDurationCard() {
-    final minutes = session.durationSeconds ~/ 60;
-    final seconds = session.durationSeconds % 60;
+    final minutes = widget.session.durationSeconds ~/ 60;
+    final seconds = widget.session.durationSeconds % 60;
     final durationText = minutes > 0
         ? '$minutes min ${seconds}s'
-        : '${session.durationSeconds}s';
+        : '${widget.session.durationSeconds}s';
 
     return Container(
       padding: const EdgeInsets.all(16),
