@@ -45,6 +45,13 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
     final personDetected = state.personDetected;
     final exerciseType = state.exerciseType;
     final isReadyForRep = result != null && result.isValid;
+    final statusLabel = _buildStatusLabel(
+      state: state,
+      result: result,
+      isReadyForRep: isReadyForRep,
+    );
+    final repQualityLabel = _buildRepQualityLabel(result);
+    final mainFocusLabel = _buildMainFocusLabel(result, exerciseType);
     final bodyAngles = _buildBodyAngles(result);
     final feedback = state.isCalibrating
       ? state.calibrationMessage
@@ -126,6 +133,7 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
                   reps: result?.repCount ?? 0,
                   formScore: result?.formScore ?? 0,
                   isReady: isReadyForRep,
+                  statusLabel: statusLabel,
                 ),
                 const SizedBox(height: 14),
                 _buildFeedbackCard(
@@ -137,8 +145,11 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
                 _buildMetricGrid(
                   personDetected: personDetected,
                   isReady: isReadyForRep,
-                  landmarks: state.landmarkCount,
-                  lastFrameAt: state.lastFrameAt,
+                ),
+                const SizedBox(height: 14),
+                _buildInsightGrid(
+                  repQuality: repQualityLabel,
+                  mainFocus: mainFocusLabel,
                 ),
                 const SizedBox(height: 14),
                 _buildBodyAnglesCard(
@@ -147,10 +158,6 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
                   backValue: bodyAngles.backAngle,
                   phase: result?.phase ?? 'Waiting',
                 ),
-                if (result?.mistakes.isNotEmpty == true) ...[
-                  const SizedBox(height: 14),
-                  _buildMistakesCard(result!.mistakes),
-                ],
                 if (state.error != null) ...[
                   const SizedBox(height: 14),
                   _buildErrorCard(state.error!),
@@ -424,6 +431,7 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
     required int reps,
     required int formScore,
     required bool isReady,
+    required String statusLabel,
   }) {
     return Row(
       children: [
@@ -454,7 +462,7 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
           child: _PrimaryStatCard(
             icon: isReady ? Icons.check_circle_rounded : Icons.timelapse_rounded,
             label: 'Status',
-            value: isReady ? 'Live' : 'Waiting',
+            value: statusLabel,
             gradient: isReady
                 ? const LinearGradient(
                     colors: [Color(0xFF10B981), Color(0xFF059669)],
@@ -542,8 +550,6 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
   Widget _buildMetricGrid({
     required bool personDetected,
     required bool isReady,
-    required int landmarks,
-    required DateTime? lastFrameAt,
   }) {
     final items = [
       _MetricInfo(
@@ -558,27 +564,67 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
         value: isReady ? 'Yes' : 'No',
         color: isReady ? AppColors.success : AppColors.warning,
       ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const spacing = 12.0;
+        final width = (constraints.maxWidth - spacing) / 2;
+        return Row(
+          children: items
+              .map(
+                (item) => Padding(
+                  padding: EdgeInsets.only(
+                    right: item == items.last ? 0 : spacing,
+                  ),
+                  child: SizedBox(
+                    width: width,
+                    child: _MetricCard(info: item),
+                  ),
+                ),
+              )
+              .toList(),
+        );
+      },
+    );
+  }
+
+  Widget _buildInsightGrid({
+    required String repQuality,
+    required String mainFocus,
+  }) {
+    final items = [
       _MetricInfo(
-        icon: Icons.scatter_plot_rounded,
-        label: 'Landmarks',
-        value: '$landmarks',
+        icon: Icons.verified_rounded,
+        label: 'Rep Quality',
+        value: repQuality,
+        color: _repQualityColor(repQuality),
       ),
       _MetricInfo(
-        icon: Icons.access_time_rounded,
-        label: 'Last frame',
-        value: lastFrameAt == null ? '--' : _formatTime(lastFrameAt),
+        icon: Icons.track_changes_rounded,
+        label: 'Main Focus',
+        value: mainFocus,
+        color: AppColors.primary,
       ),
     ];
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        const spacing = 10.0;
+        const spacing = 12.0;
         final width = (constraints.maxWidth - spacing) / 2;
-        return Wrap(
-          spacing: spacing,
-          runSpacing: spacing,
+        return Row(
           children: items
-              .map((item) => SizedBox(width: width, child: _MetricCard(info: item)))
+              .map(
+                (item) => Padding(
+                  padding: EdgeInsets.only(
+                    right: item == items.last ? 0 : spacing,
+                  ),
+                  child: SizedBox(
+                    width: width,
+                    child: _MetricCard(info: item),
+                  ),
+                ),
+              )
               .toList(),
         );
       },
@@ -636,65 +682,6 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
     );
   }
 
-  Widget _buildMistakesCard(List<String> mistakes) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.danger.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.danger.withValues(alpha: 0.25)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: const [
-              Icon(Icons.warning_amber_rounded,
-                  color: AppColors.danger, size: 20),
-              SizedBox(width: 8),
-              Text(
-                'Form notes',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14,
-                  color: AppColors.danger,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          for (final m in mistakes)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.only(top: 7, right: 8),
-                    child: CircleAvatar(
-                      radius: 3,
-                      backgroundColor: AppColors.danger,
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      m,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                        height: 1.4,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildErrorCard(String error) {
     return Container(
       padding: const EdgeInsets.all(14),
@@ -735,11 +722,83 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
     return _BodyAngles(kneeAngle: knee, backAngle: back);
   }
 
-  String _formatTime(DateTime time) {
-    final hour = time.hour.toString().padLeft(2, '0');
-    final minute = time.minute.toString().padLeft(2, '0');
-    final second = time.second.toString().padLeft(2, '0');
-    return '$hour:$minute:$second';
+  String _buildStatusLabel({
+    required TrackerState state,
+    required AnalysisResult? result,
+    required bool isReadyForRep,
+  }) {
+    if (state.isCalibrating) {
+      return 'Setup';
+    }
+    if (!state.personDetected) {
+      return 'Lost';
+    }
+    if (result == null) {
+      return 'Wait';
+    }
+    if (!result.isValid) {
+      return 'Wait';
+    }
+    if (result.repCompleted) {
+      return 'Counted';
+    }
+    if (result.phase.startsWith('Holding')) {
+      return 'Holding';
+    }
+    if (result.formScore < 70 && isReadyForRep) {
+      return 'Weak';
+    }
+    return 'Live';
+  }
+
+  String _buildRepQualityLabel(AnalysisResult? result) {
+    if (result == null || !result.isValid) {
+      return 'Waiting';
+    }
+    if (result.phase.startsWith('Holding')) {
+      return result.formScore >= 80 ? 'Stable' : 'Improving';
+    }
+    if (result.formScore >= 85) {
+      return 'Good';
+    }
+    if (result.formScore >= 70) {
+      return 'Okay';
+    }
+    return 'Weak';
+  }
+
+  String _buildMainFocusLabel(
+    AnalysisResult? result,
+    ExerciseType exerciseType,
+  ) {
+    if (result == null || !result.isValid) {
+      return 'Get in position';
+    }
+    if (result.mistakes.isNotEmpty) {
+      return FeedbackEngine.getMessage(result, exerciseType);
+    }
+    if (result.phase.startsWith('Holding')) {
+      return 'Keep breathing';
+    }
+    if (result.repCompleted) {
+      return 'Stay consistent';
+    }
+    return 'Keep moving';
+  }
+
+  Color _repQualityColor(String repQuality) {
+    switch (repQuality) {
+      case 'Good':
+      case 'Stable':
+        return AppColors.success;
+      case 'Okay':
+      case 'Improving':
+        return AppColors.warning;
+      case 'Weak':
+        return AppColors.danger;
+      default:
+        return AppColors.textSecondary;
+    }
   }
 }
 

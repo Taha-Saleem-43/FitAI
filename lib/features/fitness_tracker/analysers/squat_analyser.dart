@@ -16,6 +16,13 @@ import 'base_analyser.dart';
 class SquatAnalyser extends BaseAnalyser {
   final RepStateMachine _stateMachine = RepStateMachine();
   SquatRuntimeTuning _tuning = SquatRuntimeTuning.defaults();
+  static const double _formScoreSmoothingAlpha = 0.24;
+  static const int _kneeCavePenalty = 14;
+  static const int _backPenalty = 18;
+  static const int _depthPenalty = 12;
+
+  double _smoothedFormScore = 100.0;
+  bool _isFirstValidFrame = true;
 
   void setTuning(SquatRuntimeTuning tuning) {
     _tuning = tuning;
@@ -146,7 +153,16 @@ class SquatAnalyser extends BaseAnalyser {
       rKnee: rKnee,
       rAnkle: rAnkle,
     );
-    currentFormScore = (100 - mistakes.length * 10).clamp(0, 100);
+    final rawScore = _computeFormScore(mistakes).toDouble();
+    if (_isFirstValidFrame) {
+      _smoothedFormScore = rawScore;
+      _isFirstValidFrame = false;
+    } else {
+      _smoothedFormScore =
+          (_smoothedFormScore * (1 - _formScoreSmoothingAlpha)) +
+          (rawScore * _formScoreSmoothingAlpha);
+    }
+    currentFormScore = _smoothedFormScore.round();
 
     // ── Step 7: Update rep state machine ──────────────────────────
     bool repCompleted = false;
@@ -182,6 +198,24 @@ class SquatAnalyser extends BaseAnalyser {
   void reset() {
     super.reset();
     _stateMachine.reset();
+    _smoothedFormScore = 100.0;
+    _isFirstValidFrame = true;
+  }
+
+  int _computeFormScore(List<String> mistakes) {
+    var penalty = 0;
+    for (final mistake in mistakes) {
+      if (mistake.contains('knee caving inward')) {
+        penalty += _kneeCavePenalty;
+      } else if (mistake.contains('back straight')) {
+        penalty += _backPenalty;
+      } else if (mistake.contains('Go lower')) {
+        penalty += _depthPenalty;
+      } else {
+        penalty += 10;
+      }
+    }
+    return (100 - penalty).clamp(0, 100);
   }
 
   // ── Form evaluation rules ────────────────────────────────────────

@@ -10,6 +10,13 @@ import 'base_analyser.dart';
 class BicepsCurlAnalyser extends BaseAnalyser {
   final BicepsCurlRepStateMachine _stateMachine = BicepsCurlRepStateMachine();
   BicepsCurlRuntimeTuning _tuning = BicepsCurlRuntimeTuning.defaults();
+  static const double _formScoreSmoothingAlpha = 0.24;
+  static const int _upperArmDriftPenalty = 16;
+  static const int _asymmetryPenalty = 10;
+  static const int _rangePenalty = 14;
+
+  double _smoothedFormScore = 100.0;
+  bool _isFirstValidFrame = true;
 
   void setTuning(BicepsCurlRuntimeTuning tuning) {
     _tuning = tuning;
@@ -89,7 +96,16 @@ class BicepsCurlAnalyser extends BaseAnalyser {
       primaryChain: primaryChain,
       secondaryChain: secondaryChain,
     );
-    currentFormScore = (100 - mistakes.length * 10).clamp(0, 100);
+    final rawScore = _computeFormScore(mistakes).toDouble();
+    if (_isFirstValidFrame) {
+      _smoothedFormScore = rawScore;
+      _isFirstValidFrame = false;
+    } else {
+      _smoothedFormScore =
+          (_smoothedFormScore * (1 - _formScoreSmoothingAlpha)) +
+          (rawScore * _formScoreSmoothingAlpha);
+    }
+    currentFormScore = _smoothedFormScore.round();
 
     var repCompleted = false;
     if (isMoving) {
@@ -190,6 +206,24 @@ class BicepsCurlAnalyser extends BaseAnalyser {
   void reset() {
     super.reset();
     _stateMachine.reset();
+    _smoothedFormScore = 100.0;
+    _isFirstValidFrame = true;
+  }
+
+  int _computeFormScore(List<String> mistakes) {
+    var penalty = 0;
+    for (final mistake in mistakes) {
+      if (mistake.contains('elbows tucked')) {
+        penalty += _upperArmDriftPenalty;
+      } else if (mistake.contains('similar pace')) {
+        penalty += _asymmetryPenalty;
+      } else if (mistake.contains('Curl higher')) {
+        penalty += _rangePenalty;
+      } else {
+        penalty += 10;
+      }
+    }
+    return (100 - penalty).clamp(0, 100);
   }
 }
 

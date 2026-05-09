@@ -10,6 +10,14 @@ import 'base_analyser.dart';
 class LungeAnalyser extends BaseAnalyser {
   final RepStateMachine _stateMachine = RepStateMachine();
   LungeRuntimeTuning _tuning = LungeRuntimeTuning.defaults();
+  static const double _formScoreSmoothingAlpha = 0.24;
+  static const int _depthPenalty = 12;
+  static const int _kneeTrackPenalty = 15;
+  static const int _backLegPenalty = 10;
+  static const int _torsoPenalty = 16;
+
+  double _smoothedFormScore = 100.0;
+  bool _isFirstValidFrame = true;
 
   void setTuning(LungeRuntimeTuning tuning) {
     _tuning = tuning;
@@ -125,7 +133,16 @@ class LungeAnalyser extends BaseAnalyser {
       leadKnee: leadKnee,
       leadAnkle: leadAnkle,
     );
-    currentFormScore = (100 - mistakes.length * 10).clamp(0, 100);
+    final rawScore = _computeFormScore(mistakes).toDouble();
+    if (_isFirstValidFrame) {
+      _smoothedFormScore = rawScore;
+      _isFirstValidFrame = false;
+    } else {
+      _smoothedFormScore =
+          (_smoothedFormScore * (1 - _formScoreSmoothingAlpha)) +
+          (rawScore * _formScoreSmoothingAlpha);
+    }
+    currentFormScore = _smoothedFormScore.round();
 
     var repCompleted = false;
     if (isMoving) {
@@ -208,5 +225,25 @@ class LungeAnalyser extends BaseAnalyser {
   void reset() {
     super.reset();
     _stateMachine.reset();
+    _smoothedFormScore = 100.0;
+    _isFirstValidFrame = true;
+  }
+
+  int _computeFormScore(List<String> mistakes) {
+    var penalty = 0;
+    for (final mistake in mistakes) {
+      if (mistake.contains('lead knee bends more')) {
+        penalty += _depthPenalty;
+      } else if (mistake.contains('front knee stacked')) {
+        penalty += _kneeTrackPenalty;
+      } else if (mistake.contains('back leg more')) {
+        penalty += _backLegPenalty;
+      } else if (mistake.contains('torso upright')) {
+        penalty += _torsoPenalty;
+      } else {
+        penalty += 10;
+      }
+    }
+    return (100 - penalty).clamp(0, 100);
   }
 }

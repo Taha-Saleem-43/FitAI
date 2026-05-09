@@ -18,9 +18,9 @@ class JumpingJackAnalyser extends BaseAnalyser {
   JumpingJackRuntimeTuning _tuning = JumpingJackRuntimeTuning.defaults();
 
   static const double _formScoreSmoothingAlpha = 0.24;
-  static const int _armPenalty = 3;
-  static const int _legPenalty = 3;
-  static const int _asymmetryPenalty = 1;
+  static const int _armPenalty = 14;
+  static const int _legPenalty = 14;
+  static const int _asymmetryPenalty = 8;
 
   double _smoothedFormScore = 100.0;
   bool _isFirstValidFrame = true;
@@ -134,7 +134,7 @@ class JumpingJackAnalyser extends BaseAnalyser {
         penalty += 10;
       }
     }
-    return (100 - penalty.clamp(0, 6)).clamp(0, 100);
+    return (100 - penalty).clamp(0, 100);
   }
 
   @override
