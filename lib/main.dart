@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import 'core/config/runtime_llm_config.dart';
 import 'core/models/exercise_type.dart';
+import 'core/models/session_result.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/auth/screens/edit_profile_screen.dart';
@@ -15,6 +16,7 @@ import 'features/auth/screens/profile_view_screen.dart';
 import 'features/auth/screens/signup_screen.dart';
 import 'features/diet_nutrition/hive_adapters.dart';
 import 'features/fitness_tracker/screens/exercise_selection_screen.dart';
+import 'features/fitness_tracker/screens/session_feedback_screen.dart';
 import 'features/chatbot/screens/context_chat_screen.dart';
 import 'features/fitness_tracker/screens/tracker_home_screen.dart';
 
@@ -74,6 +76,18 @@ class FitAiApp extends ConsumerWidget {
                 ? state.extra as ExerciseType
                 : null;
             return TrackerHomeScreen(initialExercise: exercise);
+          },
+        ),
+        GoRoute(
+          path: '/session-feedback',
+          builder: (context, state) {
+            final session = state.extra is SessionResult
+                ? state.extra as SessionResult
+                : null;
+            if (session == null) {
+              return const ExerciseSelectionScreen();
+            }
+            return SessionFeedbackScreen(session: session);
           },
         ),
         GoRoute(

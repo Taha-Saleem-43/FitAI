@@ -68,14 +68,18 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
-          tooltip: 'Back',
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go('/');
-            }
-          },
+          tooltip: state.isReady && !state.isSessionEnded
+              ? 'Session in progress - use End Session button'
+              : 'Back',
+          onPressed: (state.isReady && !state.isSessionEnded)
+              ? null
+              : () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go('/');
+                  }
+                },
         ),
         title: Row(
           children: [
@@ -101,10 +105,22 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
           ],
         ),
         actions: [
+          if (!state.isSessionEnded)
+            IconButton(
+              tooltip: 'End session',
+              icon: const Icon(Icons.stop_circle_rounded),
+              onPressed: () async {
+                final router = GoRouter.of(context);
+                await notifier.endSession();
+                // Build and navigate to feedback screen with session result
+                final sessionResult = notifier.buildSessionResult();
+                router.pushReplacement('/session-feedback', extra: sessionResult);
+              },
+            ),
           IconButton(
-            tooltip: 'Reset session',
+            tooltip: state.isSessionEnded ? 'Session ended' : 'Reset session',
             icon: const Icon(Icons.refresh_rounded),
-            onPressed: notifier.resetSession,
+            onPressed: state.isSessionEnded ? null : notifier.resetSession,
           ),
         ],
       ),
@@ -192,6 +208,7 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
           canSwapCamera: canSwapCamera,
           onSwapCamera: onSwapCamera,
           currentLensDirection: currentLensDirection,
+          isSessionEnded: state.isSessionEnded,
         ),
       ),
     );
@@ -205,6 +222,7 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
     required bool canSwapCamera,
     required Future<void> Function() onSwapCamera,
     required CameraLensDirection currentLensDirection,
+    required bool isSessionEnded,
   }) {
     if (state.isLoading) {
       return Container(
@@ -423,6 +441,51 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
             ),
           ),
         ),
+        if (isSessionEnded)
+          Positioned.fill(
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.5),
+              ),
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.success.withValues(alpha: 0.95),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.check_circle_rounded,
+                        color: Colors.white,
+                        size: 48,
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Session Ended',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '${state.endedSessionSnapshot?.repCount ?? 0} reps completed',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

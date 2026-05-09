@@ -6,6 +6,7 @@ import '../../../core/interfaces/i_exercise_analyser.dart';
 import '../../../core/models/exercise_type.dart';
 import '../../../core/models/analysis_result.dart';
 import '../../../core/models/runtime_tuning.dart';
+import '../../../core/models/session_result.dart';
 import '../services/camera_service.dart';
 import '../services/pose_detector_service.dart';
 import '../analysers/base_analyser.dart';
@@ -49,6 +50,12 @@ class TrackerState {
   final bool isCalibrating;
   final String calibrationMessage;
   final double calibrationProgress;
+  final bool isSessionEnded;  // true when user ends the session manually
+  final AnalysisResult? endedSessionSnapshot;  // frozen final state when session ends
+  final DateTime? sessionStartedAt;   // when the session began (for duration)
+  final List<int> sessionRepScores;   // form score for each completed rep
+  final List<String> sessionMistakes; // all unique mistakes seen this session
+  final String? sessionMainFocus;     // primary focus area detected this session
 
   const TrackerState({
     this.isReady = false,
@@ -68,6 +75,12 @@ class TrackerState {
     this.isCalibrating = false,
     this.calibrationMessage = 'Calibrating your setup automatically...',
     this.calibrationProgress = 0.0,
+    this.isSessionEnded = false,
+    this.endedSessionSnapshot,
+    this.sessionStartedAt,
+    this.sessionRepScores = const [],
+    this.sessionMistakes = const [],
+    this.sessionMainFocus,
   });
 
   TrackerState copyWith({
@@ -88,6 +101,12 @@ class TrackerState {
     bool? isCalibrating,
     Object? calibrationMessage = _unset,
     double? calibrationProgress,
+    bool? isSessionEnded,
+    Object? endedSessionSnapshot = _unset,
+    Object? sessionStartedAt = _unset,
+    List<int>? sessionRepScores,
+    List<String>? sessionMistakes,
+    Object? sessionMainFocus = _unset,
   }) {
     return TrackerState(
       isReady:   isReady   ?? this.isReady,
@@ -119,6 +138,18 @@ class TrackerState {
           : calibrationMessage as String,
       calibrationProgress:
           calibrationProgress ?? this.calibrationProgress,
+      isSessionEnded: isSessionEnded ?? this.isSessionEnded,
+      endedSessionSnapshot: identical(endedSessionSnapshot, _unset)
+          ? this.endedSessionSnapshot
+          : endedSessionSnapshot as AnalysisResult?,
+      sessionStartedAt: identical(sessionStartedAt, _unset)
+          ? this.sessionStartedAt
+          : sessionStartedAt as DateTime?,
+      sessionRepScores: sessionRepScores ?? this.sessionRepScores,
+      sessionMistakes: sessionMistakes ?? this.sessionMistakes,
+      sessionMainFocus: identical(sessionMainFocus, _unset)
+          ? this.sessionMainFocus
+          : sessionMainFocus as String?,
     );
   }
 }
@@ -328,7 +359,11 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       await _camera.initialize();
       _poseDetector.initialize();
 
-      state = state.copyWith(isLoading: false, isReady: true);
+      state = state.copyWith(
+        isLoading: false,
+        isReady: true,
+        sessionStartedAt: DateTime.now(),  // Start session timer
+      );
       _beginCalibration();
 
       // Start streaming frames through the pipeline
@@ -386,6 +421,11 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
   /// Called for every camera frame.
   /// Runs the full pipeline: frame → landmarks → analysis → state update.
   Future<void> _processFrame(CameraImage image) async {
+    // Skip processing if session has ended
+    if (state.isSessionEnded) {
+      return;
+    }
+
     final rotation = _camera.getRotation();
     final rawLandmarks = await _poseDetector.processFrame(image, rotation);
     final landmarks = _camera.isFrontStreamMirrored
@@ -617,6 +657,22 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     }
     final result = _analyser.analyse(landmarks);
 
+    // Track rep score when a rep is completed
+    List<int> updatedRepScores = state.sessionRepScores;
+    if (result.repCompleted) {
+      updatedRepScores = [...state.sessionRepScores, result.formScore];
+    }
+
+    // Track all unique mistakes during the session
+    List<String> updatedMistakes = state.sessionMistakes;
+    if (result.mistakes.isNotEmpty) {
+      for (final mistake in result.mistakes) {
+        if (!updatedMistakes.contains(mistake)) {
+          updatedMistakes = [...updatedMistakes, mistake];
+        }
+      }
+    }
+
     // Smooth landmark positions to reduce frame-to-frame jitter
     final smoothedLandmarks = _smoothLandmarks(landmarks);
 
@@ -635,6 +691,8 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
         frameHeight: image.height,
         frameRotation: rotation,
         result: result,
+        sessionRepScores: updatedRepScores,
+        sessionMistakes: updatedMistakes,
       );
     }
   }
@@ -801,6 +859,12 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       frameHeight: null,
       frameRotation: null,
       error: null,
+      isSessionEnded: false,
+      endedSessionSnapshot: null,
+      sessionStartedAt: DateTime.now(),
+      sessionRepScores: const [],
+      sessionMistakes: const [],
+      sessionMainFocus: null,
     );
     _beginCalibration();
     _lastStableBoundingBox = null;
@@ -824,6 +888,82 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     );
     _beginCalibration();
     _lastStableBoundingBox = null;
+  }
+
+  /// Ends the current session, freezing the final state for post-session summary.
+  /// Stops the camera stream and captures the session snapshot.
+  Future<void> endSession() async {
+    // Capture the current result as the final session snapshot
+    final finalResult = state.result ?? AnalysisResult.invalid(
+      repCount: _analyser.repCount,
+      reason: 'Session ended',
+    );
+
+    // Stop the camera stream
+    await _camera.stopStream();
+
+    // Update state to mark session as ended
+    if (mounted) {
+      state = state.copyWith(
+        isSessionEnded: true,
+        endedSessionSnapshot: finalResult,
+        personDetected: false,
+        poseLandmarks: const [],
+        skeletonBoundingBox: null,
+      );
+    }
+  }
+
+  /// Builds a SessionResult from the current session state.
+  /// Call this after the session ends to create the summary for storage/display.
+  SessionResult buildSessionResult() {
+    final snapshot = state.endedSessionSnapshot;
+    final startTime = state.sessionStartedAt ?? DateTime.now();
+    final endTime = DateTime.now();
+    final duration = endTime.difference(startTime);
+
+    final totalReps = snapshot?.repCount ?? _analyser.repCount;
+    
+    // Calculate average form score from collected rep scores
+    final averageFormScore = state.sessionRepScores.isEmpty
+        ? (snapshot?.formScore ?? 0)
+        : (state.sessionRepScores.reduce((a, b) => a + b) / state.sessionRepScores.length).round();
+
+    // Determine main focus area (could be enhanced with frequency analysis)
+    final mainFocus = state.sessionMainFocus ?? 'Form and Technique';
+
+    // Build quality summary based on average score
+    final repQualitySummary = _buildRepQualitySummary(averageFormScore, state.sessionRepScores.length);
+
+    // Generate a simple session ID from timestamp
+    final sessionId = '${state.exerciseType.label}_${startTime.millisecondsSinceEpoch}';
+
+    return SessionResult.fromLiveSession(
+      id: sessionId,
+      exerciseType: state.exerciseType.label,
+      totalReps: totalReps,
+      averageFormScore: averageFormScore,
+      sessionDuration: duration,
+      topMistakes: state.sessionMistakes,
+      repScores: state.sessionRepScores,
+      mainFocus: mainFocus,
+      repQualitySummary: repQualitySummary,
+    );
+  }
+
+  /// Generates a human-readable quality summary based on average form score and rep consistency.
+  String _buildRepQualitySummary(int avgFormScore, int repCount) {
+    if (repCount == 0) return 'No reps completed';
+    
+    if (avgFormScore >= 85) {
+      return 'Excellent form throughout. Highly consistent and controlled movements.';
+    } else if (avgFormScore >= 70) {
+      return 'Good form with minor inconsistencies. Generally well-executed.';
+    } else if (avgFormScore >= 55) {
+      return 'Moderate form with some breaks. Focus on consistency on next set.';
+    } else {
+      return 'Form needs improvement. Work on technique before increasing intensity.';
+    }
   }
 
   void updateSquatTuning(SquatRuntimeTuning tuning) {
