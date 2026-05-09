@@ -11,6 +11,13 @@ import 'base_analyser.dart';
 class PushupAnalyser extends BaseAnalyser {
   final PushupRepStateMachine _stateMachine = PushupRepStateMachine();
   PushupRuntimeTuning _tuning = PushupRuntimeTuning.defaults();
+  static const double _formScoreSmoothingAlpha = 0.24;
+  static const int _bodyLinePenalty = 18;
+  static const int _depthPenalty = 14;
+  static const int _elbowFlarePenalty = 12;
+
+  double _smoothedFormScore = 100.0;
+  bool _isFirstValidFrame = true;
 
   void setTuning(PushupRuntimeTuning tuning) {
     _tuning = tuning;
@@ -119,7 +126,16 @@ class PushupAnalyser extends BaseAnalyser {
       primaryChain: primaryChain,
       secondaryChain: secondaryChain,
     );
-    currentFormScore = (100 - mistakes.length * 10).clamp(0, 100);
+    final rawScore = _computeFormScore(mistakes).toDouble();
+    if (_isFirstValidFrame) {
+      _smoothedFormScore = rawScore;
+      _isFirstValidFrame = false;
+    } else {
+      _smoothedFormScore =
+          (_smoothedFormScore * (1 - _formScoreSmoothingAlpha)) +
+          (rawScore * _formScoreSmoothingAlpha);
+    }
+    currentFormScore = _smoothedFormScore.round();
 
     var repCompleted = false;
     if (isMoving && isCountReady) {
@@ -154,6 +170,24 @@ class PushupAnalyser extends BaseAnalyser {
   void reset() {
     super.reset();
     _stateMachine.reset();
+    _smoothedFormScore = 100.0;
+    _isFirstValidFrame = true;
+  }
+
+  int _computeFormScore(List<String> mistakes) {
+    var penalty = 0;
+    for (final mistake in mistakes) {
+      if (mistake.contains('body straight')) {
+        penalty += _bodyLinePenalty;
+      } else if (mistake.contains('Go lower')) {
+        penalty += _depthPenalty;
+      } else if (mistake.contains('elbows closer')) {
+        penalty += _elbowFlarePenalty;
+      } else {
+        penalty += 10;
+      }
+    }
+    return (100 - penalty).clamp(0, 100);
   }
 
   List<String> _evaluateForm({

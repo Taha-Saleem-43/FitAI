@@ -20,12 +20,12 @@ void main() {
   test('returns exercise-specific phase feedback', () {
     expect(
       FeedbackEngine.getMessage(validFrame, ExerciseType.squat),
-      'Sit hips back and keep knees tracking toes',
+      'Push your hips back',
     );
 
     expect(
       FeedbackEngine.getMessage(validFrame, ExerciseType.pushup),
-      'Lower with control and keep elbows tucked',
+      'Lower your chest slowly',
     );
   });
 
