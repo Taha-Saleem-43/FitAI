@@ -50,6 +50,10 @@ final sessionHistoryOverviewProvider =
       favoriteExerciseType: null,
       topRecurringMistakes: [],
       latestSession: null,
+      previousSession: null,
+      latestFormScoreDelta: null,
+      latestRepDelta: null,
+      trendSummary: 'No saved sessions yet.',
     );
   }
 

@@ -31,4 +31,10 @@ class MealLogService {
     final box = Hive.box(boxName);
     return box.values.map((v) => Map<dynamic, dynamic>.from(v)).toList();
   }
+
+  Future<int> logCount() async {
+    await ensureBoxOpen();
+    final box = Hive.box(boxName);
+    return box.length;
+  }
 }

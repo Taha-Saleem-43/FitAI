@@ -1,8 +1,10 @@
 import 'package:fitai/core/models/analysis_result.dart';
 import 'package:fitai/core/models/exercise_type.dart';
+import 'package:fitai/core/models/session_result.dart';
 import 'package:fitai/features/auth/models/user.dart';
 import 'package:fitai/features/diet_nutrition/models/meal.dart';
 import 'package:fitai/features/diet_nutrition/models/user_profile.dart';
+import 'package:fitai/features/fitness_tracker/services/session_history_service.dart';
 
 class CoachContext {
   final AppUser? user;
@@ -11,6 +13,11 @@ class CoachContext {
   final AnalysisResult? trackerResult;
   final ExerciseType exerciseType;
   final int mealLogCount;
+  final List<SessionResult>? recentSessions;
+  final SessionHistoryOverview? sessionHistory;
+  final Map<String, ExerciseHistoryOverview>? exerciseHistory;
+  final List<String>? exercisesPerformedToday;
+  final List<String>? exercisesNotPerformedToday;
 
   const CoachContext({
     required this.user,
@@ -19,6 +26,11 @@ class CoachContext {
     required this.trackerResult,
     required this.exerciseType,
     required this.mealLogCount,
+    this.recentSessions,
+    this.sessionHistory,
+    this.exerciseHistory,
+    this.exercisesPerformedToday,
+    this.exercisesNotPerformedToday,
   });
 }
 
@@ -58,8 +70,8 @@ class ContextCoachService {
     return {
       'fitness_level': data.fitnessLevel,
       'goals': data.goals,
-      // Saved meal-log count in this app (not a full gym log); use with live_metrics for training signal.
-      'workout_history': data.workoutHistory,
+      // Saved meal-log count in this app; kept separate from workout session history.
+      'meal_log_count': data.workoutHistory,
       'last_workout': data.lastWorkout,
       'pose_feedback': data.poseFeedback,
       'calorie_intake': data.calorieIntake,
@@ -77,6 +89,99 @@ class ContextCoachService {
       'identity': {
         'name': data.displayName,
       },
+      'recent_sessions': _buildRecentSessionsPayload(context.recentSessions),
+      'session_history': _buildSessionHistoryPayload(context.sessionHistory),
+      'exercise_history_by_type':
+          _buildExerciseHistoryPayload(context.exerciseHistory),
+      'performed_today_exercises': context.exercisesPerformedToday,
+      'not_performed_today_exercises': context.exercisesNotPerformedToday,
+    };
+  }
+
+  List<Map<String, dynamic>>? _buildRecentSessionsPayload(List<SessionResult>? sessions) {
+    if (sessions == null || sessions.isEmpty) return null;
+    return sessions.take(5).map((session) {
+      return {
+        'exercise_type': session.exerciseType,
+        'timestamp': session.timestamp.toIso8601String(),
+        'total_reps': session.totalReps,
+        'average_form_score': session.averageFormScore,
+        'duration_seconds': session.durationSeconds,
+        'top_mistakes': session.topMistakes,
+        'main_focus': session.mainFocus,
+        'rep_quality_summary': session.repQualitySummary,
+      };
+    }).toList();
+  }
+
+  Map<String, dynamic>? _buildSessionHistoryPayload(SessionHistoryOverview? history) {
+    if (history == null) return null;
+    return {
+      'total_sessions': history.totalSessions,
+      'total_reps': history.totalReps,
+      'average_form_score': history.averageFormScore,
+      'average_duration_seconds': history.averageDurationSeconds,
+      'favorite_exercise_type': history.favoriteExerciseType,
+      'top_recurring_mistakes': history.topRecurringMistakes.take(5).toList(),
+      'trend_summary': history.trendSummary,
+      'latest_session': history.latestSession == null ? null : {
+        'exercise_type': history.latestSession!.exerciseType,
+        'timestamp': history.latestSession!.timestamp.toIso8601String(),
+        'total_reps': history.latestSession!.totalReps,
+        'average_form_score': history.latestSession!.averageFormScore,
+        'duration_seconds': history.latestSession!.durationSeconds,
+        'main_focus': history.latestSession!.mainFocus,
+      },
+      'previous_session': history.previousSession == null ? null : {
+        'exercise_type': history.previousSession!.exerciseType,
+        'total_reps': history.previousSession!.totalReps,
+        'average_form_score': history.previousSession!.averageFormScore,
+      },
+      'form_score_delta': history.latestFormScoreDelta ?? 0,
+      'rep_delta': history.latestRepDelta ?? 0,
+    };
+  }
+
+  Map<String, dynamic>? _buildExerciseHistoryPayload(
+    Map<String, ExerciseHistoryOverview>? exerciseHistory,
+  ) {
+    if (exerciseHistory == null || exerciseHistory.isEmpty) {
+      return null;
+    }
+
+    final sortedEntries = exerciseHistory.entries.toList()
+      ..sort((left, right) => left.key.compareTo(right.key));
+
+    return {
+      for (final entry in sortedEntries)
+        entry.key: {
+          'trend_summary': entry.value.trendSummary,
+          'top_recurring_mistakes': entry.value.topRecurringMistakes,
+          'latest_session': entry.value.latestSession == null
+              ? null
+              : _buildExerciseSessionPayload(entry.value.latestSession!),
+          'previous_session': entry.value.previousSession == null
+              ? null
+              : _buildExerciseSessionPayload(entry.value.previousSession!),
+          'form_score_delta': entry.value.latestFormScoreDelta,
+          'rep_delta': entry.value.latestRepDelta,
+          'recent_feedbacks': entry.value.recentSessions
+              .map(_buildExerciseSessionPayload)
+              .toList(),
+        },
+    };
+  }
+
+  Map<String, dynamic> _buildExerciseSessionPayload(SessionResult session) {
+    return {
+      'exercise_type': session.exerciseType,
+      'timestamp': session.timestamp.toIso8601String(),
+      'total_reps': session.totalReps,
+      'average_form_score': session.averageFormScore,
+      'duration_seconds': session.durationSeconds,
+      'top_mistakes': session.topMistakes,
+      'main_focus': session.mainFocus,
+      'rep_quality_summary': session.repQualitySummary,
     };
   }
 
@@ -199,95 +304,50 @@ class ContextCoachService {
 
   String _buildGreetingFallback(DynamicUserData data) {
     final name = data.displayName?.trim();
-    final goal = data.goals.replaceAll('_', ' ');
     final opener = name == null || name.isEmpty
-        ? 'Hey — good to see you here.'
-        : 'Hey $name — good to see you.';
+        ? 'Hey — ready to train?'
+        : 'Hey $name — let\'s go.';
     return '$opener\n'
-        'I am coaching you as ${data.fitnessLevel} toward $goal (today\'s tracker focus: ${data.exerciseType.label}).\n'
-        'Ask for tomorrow\'s workout, a stats review, or form feedback — I will use your live data.';
+        'I\'m here for: today\'s ${data.exerciseType.label} plan, form check, or progress update.';
   }
 
   String _getUserProgress(DynamicUserData data, CoachContext context) {
-    final assumptions = _assumptionsLine(context);
-    final consistencyTag = data.streak >= 5
-        ? 'strong'
-        : data.streak >= 2
-            ? 'building'
-            : 'low';
     final formScore = data.trackerResult?.formScore ?? 0;
     final reps = data.trackerResult?.repCount ?? 0;
     final caloriesDelta = data.calorieTarget - data.calorieIntake;
-
-    final plateauSignal = reps < 8 && formScore < 65
-        ? 'You are in a short plateau on quality and volume.'
-        : 'Your trajectory is improving, keep execution tight.';
-
-    return 'Progress Check\n'
-        '- Goal: ${data.goals.replaceAll('_', ' ')}\n'
-        '- Consistency: $consistencyTag (${data.streak} tracked days)\n'
-        '- Latest performance: $reps reps, form score $formScore/100\n'
-        '- Calories: ${data.calorieIntake}/${data.calorieTarget} kcal (${caloriesDelta >= 0 ? '$caloriesDelta kcal remaining' : '${-caloriesDelta} kcal over'})\n'
-        '$plateauSignal\n'
-        'Action: complete 2 focused sets today and finish calories with high-protein foods.\n'
-        '$assumptions';
+    return '$reps reps, form $formScore/100. '
+        'Calories: ${caloriesDelta >= 0 ? '+$caloriesDelta' : '-${-caloriesDelta}'} kcal. '
+        'Focus: clean form, add protein.';
   }
 
   String _suggestWorkout(DynamicUserData data, {required bool forTomorrow}) {
-    final reps = data.trackerResult?.repCount ?? 0;
-    final formScore = data.trackerResult?.formScore ?? 0;
     final nextFocus = _nextWorkoutFocus(data.lastWorkout);
-    final isInconsistent = data.streak < 2;
-
-    final sets = isInconsistent ? 3 : 4;
+    final sets = data.streak < 2 ? 3 : 4;
     final repRange = data.fitnessLevel == 'beginner' ? '8-10' : '10-12';
-    final rest = formScore < 65 ? '75-90s' : '60-75s';
     final dayLabel = forTomorrow ? 'Tomorrow' : 'Today';
-    final rotationNote = forTomorrow
-        ? 'Rotate from your last focus (${data.lastWorkout}) so you are not repeating the same pattern back-to-back.'
-        : 'Stack with what you already started in-app if you train again later.';
-
-    return '$dayLabel plan (${nextFocus.toUpperCase()} focus)\n'
-        '- Main: $nextFocus block — $sets x $repRange\n'
-        '- Accessory: pick 2 moves for that pattern x 3 x 12\n'
-        '- Core: plank 3 x 35-45s\n'
-        '- Rest: $rest between working sets\n'
-        '$rotationNote\n'
-        'Live cue: you are at $reps reps / form ${formScore.clamp(0, 100)}/100 — prioritize clean reps over load.';
+    return '$dayLabel: $nextFocus block\n'
+        '- $sets x $repRange, 60s rest\n'
+        'Focus: form > weight.';
   }
 
   String _analyzePoseFeedback(DynamicUserData data) {
     final mistakes = data.poseFeedback;
     if (mistakes.isEmpty) {
-      return 'Pose Check\n'
-          '- Form looks stable in this frame.\n'
-          '- Keep tempo controlled: 2 seconds down, 1 second pause, drive up.\n'
-          '- Cue: brace core before every rep.';
+      return 'Pose: stable. Cue: 2s down, 1s pause, drive up. Brace core each rep.';
     }
 
-    final topMistakes = mistakes.take(3).toList();
+    final topMistakes = mistakes.take(2).toList();
     final correctionLines = topMistakes.map(_mapCorrection).toList();
 
-    return 'Pose Correction\n'
-        '${correctionLines.join('\n')}\n'
-        'Do 1 lighter warm-up set now and retest your next 5 reps.';
+    return 'Fix:\n${correctionLines.join('\n')}\nWarm-up set, then test 5 reps.';
   }
 
   String _calculateCaloriesRemaining(DynamicUserData data) {
     final remaining = data.calorieTarget - data.calorieIntake;
     if (remaining > 0) {
-      return 'You are $remaining kcal behind target.\n'
-          'Add now:\n'
-          '- 2 boiled eggs\n'
-          '- 1 banana + milk shake\n'
-          '- 1 yogurt bowl\n'
-          'Keep dinner protein-forward.';
+      return 'You need +$remaining kcal.\nQuick: 2 eggs, banana, or Greek yogurt.';
     }
-    return 'You are ${-remaining} kcal above target.\n'
-        'Adjustment:\n'
-        '- Keep next meal lighter by ~250-300 kcal\n'
-        '- Prioritize lean protein + vegetables\n'
-        '- Skip sugary snacks tonight.';
+    return 'You\'re ${-remaining} kcal over. Skip snacks, stick to veggies + protein.';
   }
 
   String _updateMealPlan(DynamicUserData data, String input) {
@@ -295,29 +355,15 @@ class ContextCoachService {
     final isSkippedMeal = _hasAny(input, ['skip', 'didn\'t eat', 'missed']);
 
     if (isSkippedMeal) {
-      return 'Meal Plan Adjustment\n'
-          '- You missed a meal, so redistribute calories gradually.\n'
-          '- Add 30-40g protein in next meal.\n'
-          '- Keep carbs moderate and fiber high.\n'
-          '- Current calorie gap: ${remaining > 0 ? '$remaining kcal' : '${-remaining} kcal over'}';
+      return 'Missed a meal: add 30g protein now, spread remaining $remaining kcal.';
     }
 
-    return 'Nutrition Plan\n'
-        '- Target: ${data.calorieTarget} kcal\n'
-        '- Intake: ${data.calorieIntake} kcal\n'
-        '- Next meal: lean protein + complex carb + fruit\n'
-        '- Keep hydration at 2.5-3L today.';
+    return 'Nutrition: ${data.calorieIntake}/${data.calorieTarget} kcal. Next: protein + carb. Hydrate 3L daily.';
   }
 
   String _buildDefaultReply(DynamicUserData data, CoachContext context) {
-    final assumptions = _assumptionsLine(context);
-    final name = data.displayName?.trim();
-    final who = name == null || name.isEmpty ? 'You' : name;
-    return '$who, quick steer from your data (${data.fitnessLevel}, goal: ${data.goals.replaceAll('_', ' ')}):\n'
-        '- Training: finish ${data.exerciseType.label} with 2 quality sets (form over volume).\n'
-        '- Fuel: hit ~${data.calorieTarget} kcal target (logged plan intake ~${data.calorieIntake}).\n'
-        'Try: "what should I do tomorrow?", "how is my progress?", or "fix my form".\n'
-        '$assumptions';
+    return 'Training: 2 quality ${data.exerciseType.label} sets, form-focused.\n'
+        'Fuel: hit ${data.calorieTarget} kcal. Ask: tomorrow\'s plan, progress, or form fix.';
   }
 
   String _estimateFitnessLevel({
@@ -380,22 +426,6 @@ class ContextCoachService {
       return '- Depth inconsistency: reduce load slightly and hit controlled depth.';
     }
     return '- $mistake: lower load 10% and focus on controlled reps.';
-  }
-
-  /// Only when we truly lack signals. `workout_history` in JSON is meal-log count, not sessions —
-  /// do not treat "zero meal logs" alone as "no history" if profile, plan, or live reps exist.
-  String _assumptionsLine(CoachContext ctx) {
-    final mealLogs = ctx.mealLogCount;
-    final reps = ctx.trackerResult?.repCount ?? 0;
-    final hasPlan = ctx.plan != null && ctx.plan!.isNotEmpty;
-    final hasGoal = (ctx.user?.goal != null && ctx.user!.goal!.trim().isNotEmpty) ||
-        (ctx.dietProfile?.goal.isNotEmpty ?? false);
-    final hasProfile = ctx.dietProfile != null || (ctx.user?.fullName != null && ctx.user!.fullName!.trim().isNotEmpty);
-
-    if (mealLogs > 0 || reps > 0 || hasPlan || hasGoal || hasProfile) {
-      return '';
-    }
-    return 'Note: log a meal or finish a set in the tracker and I can tighten advice to your real numbers.';
   }
 
   bool _hasAny(String input, List<String> keywords) {

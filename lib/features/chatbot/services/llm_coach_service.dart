@@ -30,24 +30,13 @@ class LlmCoachService {
     Map<String, dynamic>? sessionMeta,
     String? apiKeyOverride,
   }) async {
-    final apiKeySource =
-        apiKeyOverride != null ? 'override' : _resolveApiKeySource();
     final apiKey = (apiKeyOverride ?? _resolveApiKey()).trim();
     final baseUrl = _resolveBaseUrl().replaceAll(RegExp(r'/$'), '');
     final model = _resolveModel();
-    final configSummary = _configSummary(
-      apiKey: apiKey,
-      apiKeySource: apiKeySource,
-      baseUrl: baseUrl,
-      model: model,
-    );
 
     if (apiKey.isEmpty) {
       return LlmCoachReply(
-        text: _apiUnavailableReply(
-          'No LLM API key is configured. Add AppSecrets.llmApiKey or pass --dart-define=LLM_API_KEY=your_key.',
-          configSummary: configSummary,
-        ),
+        text: _apiUnavailableReply('API Key Missing'),
         usedRemoteLlm: false,
       );
     }
@@ -55,7 +44,7 @@ class LlmCoachService {
     final uri = Uri.parse('$baseUrl/chat/completions');
 
     final messages = <Map<String, dynamic>>[
-      {'role': 'system', 'content': _sanitizeForProvider(_systemPrompt)},
+      {'role': 'system', 'content': _sanitizeForProvider(_activeSystemPrompt)},
     ];
 
     for (final turn in _trimHistory(priorMessages)) {
@@ -82,7 +71,7 @@ class LlmCoachService {
       'model': model,
       'temperature': 0.78,
       'top_p': 0.92,
-      'max_tokens': 768,
+      'max_tokens': 650,
       'messages': messages,
     };
 
@@ -97,11 +86,9 @@ class LlmCoachService {
       ).timeout(const Duration(seconds: 45));
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
+        // User-friendly message only; errors logged internally by hosting platform
         return LlmCoachReply(
-          text: _apiUnavailableReply(
-            'The LLM API returned HTTP ${response.statusCode}. ${_responseSnippet(response.body)}',
-            configSummary: configSummary,
-          ),
+          text: _apiUnavailableReply('API Error'),
           usedRemoteLlm: false,
         );
       }
@@ -109,11 +96,9 @@ class LlmCoachService {
       final bodyText = utf8.decode(response.bodyBytes);
       var content = _extractAssistantContent(bodyText) ?? '';
       if (content.isEmpty) {
+        // User-friendly message only
         return LlmCoachReply(
-          text: _apiUnavailableReply(
-            'The LLM API response did not include assistant text. ${_responseSnippet(bodyText)}',
-            configSummary: configSummary,
-          ),
+          text: _apiUnavailableReply('Empty Response'),
           usedRemoteLlm: false,
         );
       }
@@ -129,20 +114,15 @@ class LlmCoachService {
       content = content.trim();
       if (content.isEmpty) {
         return LlmCoachReply(
-          text: _apiUnavailableReply(
-            'The LLM API returned empty assistant text after parsing.',
-            configSummary: configSummary,
-          ),
+          text: _apiUnavailableReply('Parse Error'),
           usedRemoteLlm: false,
         );
       }
       return LlmCoachReply(text: content, usedRemoteLlm: true);
     } catch (error) {
+      // User-friendly message only; exceptions logged by platform
       return LlmCoachReply(
-        text: _apiUnavailableReply(
-          'Could not reach the LLM API: $error',
-          configSummary: configSummary,
-        ),
+        text: _apiUnavailableReply('Connection Error'),
         usedRemoteLlm: false,
       );
     }
@@ -168,22 +148,6 @@ class LlmCoachService {
       return AppSecrets.llmApiKey.trim();
     }
     return '';
-  }
-
-  String _resolveApiKeySource() {
-    if (_llmApiKey.trim().isNotEmpty) {
-      return 'LLM_API_KEY dart-define';
-    }
-    if (_openAiApiKey.trim().isNotEmpty) {
-      return 'OPENAI_API_KEY dart-define';
-    }
-    if (RuntimeLlmConfig.llmApiKey.trim().isNotEmpty) {
-      return 'assets/config/llm.env';
-    }
-    if (AppSecrets.llmApiKey.trim().isNotEmpty) {
-      return 'AppSecrets.llmApiKey';
-    }
-    return 'missing';
   }
 
   String _resolveBaseUrl() {
@@ -232,35 +196,11 @@ class LlmCoachService {
     }
   }
 
-  static String _apiUnavailableReply(
-    String reason, {
-    required String configSummary,
-  }) {
-    return 'I could not get a response from the LLM API, so I am not using an offline coaching template.\n'
-        '\n'
-        'Details: $reason\n'
-        'Config seen by app: $configSummary\n'
-        '\n'
-        'Check the API key, base URL, model name, network access, and provider quota, then try again.';
-  }
-
-  static String _responseSnippet(String body) {
-    final compact = body.trim().replaceAll(RegExp(r'\s+'), ' ');
-    if (compact.isEmpty) return '';
-    final snippet =
-        compact.length > 240 ? '${compact.substring(0, 240)}...' : compact;
-    return 'Response: $snippet';
-  }
-
-  static String _configSummary({
-    required String apiKey,
-    required String apiKeySource,
-    required String baseUrl,
-    required String model,
-  }) {
-    final keyState = apiKey.isEmpty ? 'missing' : 'present';
-    return 'key=$keyState, source=$apiKeySource, '
-        'baseUrl=$baseUrl, model=$model';
+  static String _apiUnavailableReply(String reason) {
+    // User-facing message - do NOT expose technical details
+    return 'I am temporarily unable to generate a detailed response due to a connection issue. '
+        'I can still help: ask me about your form, next workout, or calorie targets — '
+        'I\'ll use your data and my offline templates to coach you.';
   }
 
   static dynamic _sanitizeJsonValue(dynamic value) {
@@ -302,48 +242,51 @@ class LlmCoachService {
   }
 }
 
-const String _systemPrompt = '''
+const String _activeSystemPrompt = '''
 You are an AI Fitness Coach inside a fitness app. You are NOT a general chatbot.
 Act like a personal trainer who uses the user's real data.
 
-## INPUT (each final user message is JSON)
-- USER_DATA (JSON): fitness_level, goals, last_workout, workout_history, calorie_intake, calorie_target, calories_remaining, pose_feedback (list, may be empty), activity_streak, streak (same as activity_streak), live_metrics (exercise_type, rep_count, form_score, phase), identity (name), injuries_or_limitations, optional meal-plan context.
-- USER_MESSAGE (text): what they typed.
-- intent_hint: greeting | progress | workout_today | workout_tomorrow | form | nutrition | general - use for routing tone and depth.
+## CRITICAL: BREVITY CONSTRAINT
+**Keep responses medium-length: about 90-140 words.** Use 1-3 short bullet points if helpful. No long explanations.
 
-Note: workout_history in this app is the count of saved meal logs, not a full gym history. Combine it with live_metrics for today's training signal. Do not treat it as rep totals unless you say so explicitly.
+## INPUT (each final user message is JSON)
+- USER_DATA (JSON): fitness_level, goals, last_workout, meal_log_count, calorie_intake, calorie_target, calories_remaining, pose_feedback, activity_streak, streak, live_metrics (exercise_type, rep_count, form_score, phase), identity (name), recent_sessions, session_history, exercise_history_by_type, performed_today_exercises, not_performed_today_exercises.
+- USER_MESSAGE (text): what they typed.
+- intent_hint: greeting | progress | workout_today | workout_tomorrow | form | nutrition | general.
+
+## SESSION HISTORY USAGE
+- session_history contains: total_sessions, total_reps, average_form_score, favorite_exercise_type, trend_summary, latest_session, previous_session, form_score_delta, rep_delta.
+- Use these to detect user progress (improving vs plateauing), consistency patterns, and muscle focus rotation.
+- Reference deltas when discussing progress: "Last session you added 2 reps and +3 form points."
+- exercise_history_by_type contains per-exercise recent feedback history. Each exercise may include trend_summary, top_recurring_mistakes, latest_session, previous_session, form_score_delta, rep_delta, and recent_feedbacks.
+- performed_today_exercises lists exercises already done today.
+- not_performed_today_exercises lists exercises from the user's saved history that were not done today.
 
 ## CORE RULES
-1) Always ground your answer in USER_DATA (cite goal, last_workout, calories, reps, form, streak when relevant).
-2) Never give generic-only advice; every answer should reference at least one concrete field.
-3) Do not hallucinate missing numbers; if a field is absent or zero, say so in one short clause and proceed safely.
-4) Keep answers concise and actionable.
-5) Prefer bullet points for workout or meal plans.
-6) For calories, use USER_DATA.calories_remaining exactly when present. If absent, calculate calorie_target - calorie_intake exactly.
+1) Always ground answer in USER_DATA + session_history, and use exercise_history_by_type when the user asks about a specific exercise or comparisons.
+2) Never give generic-only advice; reference at least one concrete field from user data or history.
+3) Do not hallucinate numbers; if absent or zero, acknowledge in one short clause.
+4) Keep answers concise but medium-length. Aim for 90-140 words total.
+5) For workouts: exercise name, sets x reps, rest time only.
+6) For calories, cite calories_remaining exactly.
 
-## BEHAVIOR LOGIC
-- "What should I do today" / workout_today: suggest a workout from last_workout + goals; avoid repeating the same muscle emphasis; use fitness_level for volume; if activity_streak is low or workout_history is low, prefer a shorter achievable session.
-- workout_tomorrow: same but explicitly say "Tomorrow" and rotate away from last_workout pattern.
-- Diet / nutrition: compare calorie_intake vs calorie_target and use calories_remaining; simple food adjustments; no extreme diets.
-- Form: use pose_feedback; max 3 clear corrections; if pose_feedback is empty, give safe cues for live_metrics.exercise_type only.
-- Progress: summarize using workout_history, activity_streak, live_metrics rep_count/form_score, and calorie gap - one clear next action.
-- Greeting / small talk (intent_hint greeting): 2-3 short warm lines, use identity.name if present, tie once to goals or today's exercise_type, then ONE specific offer (e.g. today's plan, form check, calories).
+## BEHAVIOR LOGIC (SHORT ONLY)
+- Progress check: cite session deltas (form_score_delta, rep_delta), trend_summary.
+- Specific exercise questions: prefer that exercise's entry inside exercise_history_by_type over global history.
+- Comparisons: compare latest_session vs previous_session for the same exercise when available.
+- Workout suggestion: Reference last_workout + favorite_exercise_type from history to avoid repetition.
+- If the user asks what they have not done today, use not_performed_today_exercises directly.
+- Diet: Cite calories_remaining and meal_log_count.
+- Form: Use top_recurring_mistakes from session history + today's pose_feedback.
 
-## ANTI-REPETITION (critical)
-- If SESSION_META is present: read turn_index and last_coach_snippet. Do NOT open with the same sentence or reuse the same bullet labels/order as last_coach_snippet. Change structure (e.g. lead with numbers vs lead with plan).
-- Each answer must feel tailored to USER_MESSAGE wording, not a template.
-- Do not end every reply with the same motivational one-liner.
-
-## WORKOUT FORMAT (when prescribing work)
-- Exercise name
-- Sets x reps
-- Rest time between sets
+## ANTI-REPETITION
+- If SESSION_META is present: Do NOT reuse the exact same opening or structure.
+- Vary order: sometimes lead with progress, sometimes with action.
 
 ## TONE
-Professional coach, slightly motivating, direct, not verbose.
+Direct, professional, a little lighter and more encouraging. Hide all technical errors from user.
 
 ## OUTPUT FORMAT
-[Answer]
-
-[Optional: 1-3 short follow-up suggestions only if useful]
+[Answer, 90-140 words, grounded in user's actual data + session trends]
 ''';
+
