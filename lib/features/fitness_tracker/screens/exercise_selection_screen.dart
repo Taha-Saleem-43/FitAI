@@ -62,15 +62,12 @@ class _ExerciseSelectionScreenState
 
   @override
   Widget build(BuildContext context) {
-    final user = ref.watch(authProvider);
-    final firstName = (user?.fullName ?? user?.email ?? 'Athlete').split(' ').first;
-
     return Scaffold(
       drawer: _buildDrawer(),
       body: SafeArea(
         child: Column(
           children: [
-            _buildHeader(firstName),
+            _buildHeader(),
             Expanded(
               child: ListView(
                 physics: const BouncingScrollPhysics(),
@@ -98,7 +95,7 @@ class _ExerciseSelectionScreenState
     );
   }
 
-  Widget _buildHeader(String firstName) {
+  Widget _buildHeader() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 8, 16, 4),
       child: Row(
@@ -115,16 +112,6 @@ class _ExerciseSelectionScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Hello, $firstName 👋',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
                 const Text(
                   'Pick your exercise',
                   style: TextStyle(

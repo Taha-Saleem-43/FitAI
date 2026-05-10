@@ -134,18 +134,18 @@ class BicepsCurlAnalyser extends BaseAnalyser {
 
     if (primaryDriftRatio > _tuning.maxUpperArmDriftRatio ||
         secondaryDriftRatio > _tuning.maxUpperArmDriftRatio) {
-      mistakes.add('Keep elbows tucked and avoid swinging your upper arm');
+      mistakes.add('Elbows locked—no swinging');
     }
 
     if (secondaryChain != null) {
       final asymmetry = (primaryChain.elbowAngle - secondaryChain.elbowAngle).abs();
       if (asymmetry > 22.0) {
-        mistakes.add('Keep both arms moving at a similar pace');
+        mistakes.add('Curl both arms evenly');
       }
     }
 
     if (elbowAngle > (_tuning.elbowTopAngle + 18.0)) {
-      mistakes.add('Curl higher to fully contract your biceps');
+      mistakes.add('Curl to shoulder height');
     }
 
     return mistakes;

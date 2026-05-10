@@ -76,13 +76,13 @@ class LateralRaiseAnalyser extends BaseAnalyser {
 
     final mistakes = <String>[];
     if (leftElbowAngle < _tuning.minElbowAngle || rightElbowAngle < _tuning.minElbowAngle) {
-      mistakes.add('Keep your elbows slightly bent and stable');
+      mistakes.add('Elbows slightly bent, locked');
     }
     if (lift < _tuning.topLiftMin && raiseSignal > (_tuning.raiseUpSignal - 0.06)) {
-      mistakes.add('Raise your arms to shoulder level');
+      mistakes.add('Raise to shoulder level');
     }
     if ((leftReachRaw - rightReachRaw).abs() > LateralRaiseThresholds.sideImbalanceTolerance) {
-      mistakes.add('Lift both arms evenly');
+      mistakes.add('Raise both arms balanced');
     }
 
     currentFormScore = _computeFormScore(mistakes);

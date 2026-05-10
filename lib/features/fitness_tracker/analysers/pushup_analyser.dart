@@ -166,12 +166,12 @@ class PushupAnalyser extends BaseAnalyser {
 
     if (bodyLineAngle != null &&
         bodyLineAngle < _tuning.bodyLineMinAngle) {
-      mistakes.add('Keep your body straight from shoulders to ankles');
+      mistakes.add('Body straight as a plank');
     }
 
     if (elbowAngle > PushupThresholds.depthWarnLow &&
         elbowAngle < PushupThresholds.depthWarnHigh) {
-      mistakes.add('Go lower and bend elbows more');
+      mistakes.add('Lower to chest level');
     }
 
     final primaryElbowShoulderDelta =
@@ -181,7 +181,7 @@ class PushupAnalyser extends BaseAnalyser {
         : (secondaryChain.elbow.x - secondaryChain.shoulder.x).abs();
     if (primaryElbowShoulderDelta > PushupThresholds.elbowFlareTolerance ||
         secondaryElbowShoulderDelta > PushupThresholds.elbowFlareTolerance) {
-      mistakes.add('Keep elbows closer to your torso');
+      mistakes.add('Keep elbows tucked at 45°');
     }
 
     return mistakes;

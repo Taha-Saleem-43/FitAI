@@ -206,24 +206,24 @@ class SquatAnalyser extends BaseAnalyser {
 
     // Knee cave — left
     if (lKnee.x > lAnkle.x + t) {
-      mistakes.add('Left knee caving inward');
+      mistakes.add('Press knees outward over toes');
     }
 
     // Knee cave — right
     if (rKnee.x < rAnkle.x - t) {
-      mistakes.add('Right knee caving inward');
+      mistakes.add('Press knees outward over toes');
     }
 
     // Forward lean
     if (backAngle != null &&
         backAngle < SquatThresholds.backStraightMinAngle) {
-      mistakes.add('Keep your back straight');
+      mistakes.add('Chest up, maintain neutral spine');
     }
 
     // Insufficient depth — warn only when descending near but not reaching bottom
     if (kneeAngle > _tuning.depthWarnLow &&
         kneeAngle < _tuning.depthWarnHigh) {
-      mistakes.add('Go lower — reach parallel');
+      mistakes.add('Descend deeper—knees at 90°');
     }
 
     return mistakes;

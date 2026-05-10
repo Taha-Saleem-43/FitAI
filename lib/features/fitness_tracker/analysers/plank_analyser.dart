@@ -128,13 +128,13 @@ class PlankAnalyser extends BaseAnalyser {
     final mistakes = <String>[];
 
     if (bodyLineAngle < _tuning.bodyLineMinAngle) {
-      mistakes.add('Lift your hips — avoid lower-back sag');
+      mistakes.add('Lift hips to align with shoulders');
     } else if (bodyLineAngle > _tuning.bodyLineMaxAngle) {
-      mistakes.add('Lower your hips slightly — avoid piking');
+      mistakes.add('Lower hips—avoid pike position');
     }
 
     if (hipDrift > _tuning.maxHipDrift) {
-      mistakes.add('Keep your hips stable and avoid bouncing');
+      mistakes.add('Lock hips steady—no bouncing');
     }
 
     // ── Hold-time accumulation ────────────────────────────────────────────

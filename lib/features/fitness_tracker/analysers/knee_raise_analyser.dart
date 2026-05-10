@@ -79,13 +79,13 @@ class KneeRaiseAnalyser extends BaseAnalyser {
     // Check 1: Ankle lateral stability (side-to-side drift) — loosened
     final ankleXDelta = (lAnkle.x - rAnkle.x).abs();
     if (ankleXDelta > bodyScale * 0.25) {  // was 0.18 in tuning; now more forgiving
-      mistakes.add('Stand tall and avoid leaning to one side');
+      mistakes.add('Stay upright—no side lean');
     }
 
     // Check 2: Ankle vertical stability (feet shouldn't bounce) — loosened
     final ankleYDelta = (lAnkle.y - rAnkle.y).abs();
     if (ankleYDelta > bodyScale * 0.22) {  // was 0.15; now more forgiving
-      mistakes.add('Keep your stance balanced and stable');
+      mistakes.add('Root your standing leg firmly');
     }
 
     // Check 3: Hip sway (normalize by body scale) — loosened
@@ -94,12 +94,12 @@ class KneeRaiseAnalyser extends BaseAnalyser {
     final expectedCenterX = (lAnkle.x + rAnkle.x) / 2;
     final hipOffsetRatio = (avgHipX - expectedCenterX).abs() / hipSpacing;
     if (hipOffsetRatio > 0.35) {  // was 0.25; now more forgiving
-      mistakes.add('Center your hips and minimize sway');
+      mistakes.add('Keep hips square and steady');
     }
 
     // Check 4: Knee lift height
     if (mainLift < _tuning.raiseDownDistance) {
-      mistakes.add('Raise one knee higher toward hip level');
+      mistakes.add('Drive knee up to waist height');
     }
 
     // ── Form score (EMA-smoothed, weighted per mistake) ───────────────────

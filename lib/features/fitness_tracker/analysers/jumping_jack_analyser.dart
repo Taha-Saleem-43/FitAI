@@ -72,19 +72,19 @@ class JumpingJackAnalyser extends BaseAnalyser {
 
     final mistakes = <String>[];
     if (armLift < _tuning.topArmLift) {
-      mistakes.add('Lift your arms fully overhead');
+      mistakes.add('Clap hands above your head');
     }
     if (legSpread < _tuning.topLegSpread) {
-      mistakes.add('Jump your feet wider');
+      mistakes.add('Feet wide—shoulder width or more');
     }
 
     final armBalance = ((lWrist.y - rWrist.y).abs() / bodyScale).clamp(0.0, 1.0);
     final legBalance = ((lAnkle.y - rAnkle.y).abs() / bodyScale).clamp(0.0, 1.0);
     if (armBalance > JumpingJackThresholds.sideImbalanceTolerance) {
-      mistakes.add('Move both arms evenly');
+      mistakes.add('Sync arms for balance');
     }
     if (legBalance > JumpingJackThresholds.sideImbalanceTolerance) {
-      mistakes.add('Land with both feet together');
+      mistakes.add('Land feet together, controlled');
     }
 
     final rawScore = _calculateFormScore(mistakes).toDouble();

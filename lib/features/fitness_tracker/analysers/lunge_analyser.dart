@@ -183,19 +183,19 @@ class LungeAnalyser extends BaseAnalyser {
 
     if (leadKneeAngle > LungeThresholds.depthWarnLow &&
         leadKneeAngle < LungeThresholds.depthWarnHigh) {
-      mistakes.add('Go lower until your lead knee bends more');
+      mistakes.add('Lower until front knee at 90°');
     }
 
     if ((leadKnee.x - leadAnkle.x).abs() > LungeThresholds.kneeToeTolerance) {
-      mistakes.add('Keep your front knee stacked over your ankle');
+      mistakes.add('Front knee over ankle, not past toes');
     }
 
     if (trailKneeAngle > 165) {
-      mistakes.add('Bend your back leg more at the bottom');
+      mistakes.add('Back knee closer to ground');
     }
 
     if (torsoAngle < _tuning.backStraightMinAngle) {
-      mistakes.add('Keep your torso upright');
+      mistakes.add('Torso upright, core engaged');
     }
 
     return mistakes;

@@ -137,8 +137,6 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
                 _buildMetricGrid(
                   personDetected: personDetected,
                   isReady: isReadyForRep,
-                  landmarks: state.landmarkCount,
-                  lastFrameAt: state.lastFrameAt,
                 ),
                 const SizedBox(height: 14),
                 _buildBodyAnglesCard(
@@ -542,8 +540,6 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
   Widget _buildMetricGrid({
     required bool personDetected,
     required bool isReady,
-    required int landmarks,
-    required DateTime? lastFrameAt,
   }) {
     final items = [
       _MetricInfo(
@@ -557,16 +553,6 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
         label: 'Ready',
         value: isReady ? 'Yes' : 'No',
         color: isReady ? AppColors.success : AppColors.warning,
-      ),
-      _MetricInfo(
-        icon: Icons.scatter_plot_rounded,
-        label: 'Landmarks',
-        value: '$landmarks',
-      ),
-      _MetricInfo(
-        icon: Icons.access_time_rounded,
-        label: 'Last frame',
-        value: lastFrameAt == null ? '--' : _formatTime(lastFrameAt),
       ),
     ];
 
@@ -735,12 +721,6 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
     return _BodyAngles(kneeAngle: knee, backAngle: back);
   }
 
-  String _formatTime(DateTime time) {
-    final hour = time.hour.toString().padLeft(2, '0');
-    final minute = time.minute.toString().padLeft(2, '0');
-    final second = time.second.toString().padLeft(2, '0');
-    return '$hour:$minute:$second';
-  }
 }
 
 class _BodyAngles {

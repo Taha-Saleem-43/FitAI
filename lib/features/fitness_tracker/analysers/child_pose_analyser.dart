@@ -64,13 +64,13 @@ class ChildPoseAnalyser extends BaseAnalyser {
 
     final mistakes = <String>[];
     if (hipFoldAngle > _tuning.maxHipFoldAngle) {
-      mistakes.add('Sink your chest lower between your thighs');
+      mistakes.add('Drop forehead to ground');
     }
     if (bentKneeAngle > _tuning.maxKneeAngle) {
-      mistakes.add('Sit your hips farther back toward your heels');
+      mistakes.add('Roll hips back to heels');
     }
     if (hipToHeelDistance > _tuning.maxHipToHeelDistance) {
-      mistakes.add('Relax deeper and bring your hips closer to your heels');
+      mistakes.add('Settle into the stretch—relax deeper');
     }
 
     currentFormScore = _computeFormScore(mistakes);
