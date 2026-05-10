@@ -233,5 +233,5 @@ class ChildPoseThresholds {
   static const double maxHipToHeelDistance = 0.92;
 
   /// Minimum stable hold duration before the state machine enters holding.
-  static const int minHoldSeconds = 5;
+  static const int minHoldSeconds = 4;
 }
