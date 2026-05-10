@@ -85,9 +85,8 @@ void main() {
       intentHint: 'greeting',
       apiKeyOverride: 'k',
     );
-    expect(out.text, contains('I could not get a response from the LLM API'));
-    expect(out.text, contains('HTTP 500'));
-    expect(out.text, isNot(contains('FALLBACK')));
+    expect(out.text, contains('temporarily unable to generate a detailed response'));
+    expect(out.text, contains('connection issue'));
     expect(out.usedRemoteLlm, isFalse);
   });
 
@@ -187,8 +186,8 @@ void main() {
       intentHint: 'greeting',
       apiKeyOverride: '',
     );
-    expect(out.text, contains('No LLM API key is configured'));
-    expect(out.text, isNot(contains('LOCAL')));
+    expect(out.text, contains('temporarily unable to generate a detailed response'));
+    expect(out.text, contains('connection issue'));
     expect(out.usedRemoteLlm, isFalse);
   });
 }

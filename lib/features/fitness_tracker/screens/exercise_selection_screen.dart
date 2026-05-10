@@ -379,6 +379,14 @@ class _ExerciseSelectionScreenState
                 );
               },
             ),
+            _DrawerTile(
+              icon: Icons.insights_rounded,
+              label: 'Progress',
+              onTap: () {
+                Navigator.pop(context);
+                context.go('/progress');
+              },
+            ),
             const Spacer(),
             const Divider(height: 1),
             _DrawerTile(

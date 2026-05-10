@@ -4,6 +4,7 @@ import 'package:fitai/core/models/session_result.dart';
 import 'package:fitai/features/auth/models/user.dart';
 import 'package:fitai/features/diet_nutrition/models/meal.dart';
 import 'package:fitai/features/diet_nutrition/models/user_profile.dart';
+import 'package:fitai/features/fitness_tracker/services/comparison_metrics_service.dart';
 import 'package:fitai/features/fitness_tracker/services/session_history_service.dart';
 
 class CoachContext {
@@ -91,6 +92,7 @@ class ContextCoachService {
       },
       'recent_sessions': _buildRecentSessionsPayload(context.recentSessions),
       'session_history': _buildSessionHistoryPayload(context.sessionHistory),
+        'comparison_metrics': _buildComparisonMetricsPayload(context.recentSessions),
       'exercise_history_by_type':
           _buildExerciseHistoryPayload(context.exerciseHistory),
       'performed_today_exercises': context.exercisesPerformedToday,
@@ -140,6 +142,11 @@ class ContextCoachService {
       'form_score_delta': history.latestFormScoreDelta ?? 0,
       'rep_delta': history.latestRepDelta ?? 0,
     };
+  }
+
+  Map<String, dynamic>? _buildComparisonMetricsPayload(List<SessionResult>? sessions) {
+    if (sessions == null || sessions.length < 2) return null;
+    return ComparisonMetrics.fromSessions(sessions).toJson();
   }
 
   Map<String, dynamic>? _buildExerciseHistoryPayload(

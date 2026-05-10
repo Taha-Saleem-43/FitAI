@@ -16,6 +16,7 @@ import 'features/auth/screens/profile_view_screen.dart';
 import 'features/auth/screens/signup_screen.dart';
 import 'features/diet_nutrition/hive_adapters.dart';
 import 'features/fitness_tracker/screens/exercise_selection_screen.dart';
+import 'features/fitness_tracker/screens/progress_history_screen.dart';
 import 'features/fitness_tracker/screens/session_feedback_screen.dart';
 import 'features/chatbot/screens/context_chat_screen.dart';
 import 'features/fitness_tracker/screens/tracker_home_screen.dart';
@@ -93,6 +94,10 @@ class FitAiApp extends ConsumerWidget {
         GoRoute(
           path: '/ai-coach',
           builder: (context, state) => const ContextChatScreen(),
+        ),
+        GoRoute(
+          path: '/progress',
+          builder: (context, state) => const ProgressHistoryScreen(),
         ),
       ],
       redirect: (context, state) {

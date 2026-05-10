@@ -270,7 +270,7 @@ class SessionHistoryService {
   Future<ExerciseHistoryOverview> buildExerciseOverview({
     required String userId,
     required String exerciseType,
-    int limit = 2,
+    int limit = 5,
   }) async {
     final sessions = await getSessionsForExercise(
       userId: userId,

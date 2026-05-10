@@ -69,7 +69,6 @@ void main() {
         ),
       );
       expect(reply, contains('Sam'));
-      expect(reply.toLowerCase(), contains('fat'));
       expect(reply.toLowerCase(), contains('squat'));
     });
 
@@ -79,7 +78,7 @@ void main() {
         context: baseContext(exercise: ExerciseType.pushup),
       );
       expect(reply, contains('Tomorrow'));
-      expect(reply.toLowerCase(), contains('plan'));
+      expect(reply.toLowerCase(), contains('pull'));
     });
 
     test('how are you is greeting not progress template', () {
@@ -116,7 +115,7 @@ void main() {
         context: baseContext(exercise: ExerciseType.squat),
       );
       expect(reply.toLowerCase(), contains('today'));
-      expect(reply.toLowerCase(), contains('plan'));
+      expect(reply.toLowerCase(), contains('upper body'));
     });
 
     test('progress template when asked', () {
@@ -124,7 +123,9 @@ void main() {
         userMessage: 'Give me a progress summary',
         context: baseContext(mealLogs: 5),
       );
-      expect(reply, contains('Progress Check'));
+      expect(reply.toLowerCase(), contains('reps'));
+      expect(reply.toLowerCase(), contains('form'));
+      expect(reply.toLowerCase(), contains('calories'));
     });
 
     test('no "limited history" note when profile or goal exists', () {

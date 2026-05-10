@@ -218,7 +218,7 @@ class ChatbotNotifier extends StateNotifier<ChatbotState> {
           final overview = await service.buildExerciseOverview(
             userId: userId,
             exerciseType: exerciseLabel,
-            limit: 2,
+            limit: 5,
           );
           return MapEntry(exerciseLabel, overview);
         }),

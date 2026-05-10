@@ -20,7 +20,12 @@ final recentSessionHistoryProvider = FutureProvider.family<List<SessionResult>, 
     return [];
   }
 
-  return service.getRecentSessions(userId: user.uid, limit: limit);
+  try {
+    return await service.getRecentSessions(userId: user.uid, limit: limit);
+  } catch (_) {
+    // Return empty list if Firestore fails
+    return [];
+  }
 });
 
 /// Exercise-specific session history for the current user.
@@ -57,5 +62,22 @@ final sessionHistoryOverviewProvider =
     );
   }
 
-  return service.buildOverview(userId: user.uid, limit: limit);
+  try {
+    return await service.buildOverview(userId: user.uid, limit: limit);
+  } catch (_) {
+    // Return empty defaults if Firestore fails or no data
+    return const SessionHistoryOverview(
+      totalSessions: 0,
+      totalReps: 0,
+      averageFormScore: 0,
+      averageDurationSeconds: 0,
+      favoriteExerciseType: null,
+      topRecurringMistakes: [],
+      latestSession: null,
+      previousSession: null,
+      latestFormScoreDelta: null,
+      latestRepDelta: null,
+      trendSummary: 'No saved sessions yet.',
+    );
+  }
 });
