@@ -62,46 +62,46 @@ extension ExerciseTypeX on ExerciseType {
   String get instruction {
     switch (this) {
       case ExerciseType.squat:
-        return 'Front view, full body visible, phone at hip height';
+          return 'Front view, phone at floor, stand shoulder-width apart';
       case ExerciseType.pushup:
-        return 'Front view, full body visible, floor-level angle';
+          return 'Front view, phone at floor, body in straight line';
       case ExerciseType.lunge:
-        return 'Front view, full body visible, keep one leg forward';
+          return 'Front view, phone at floor, step forward';
       case ExerciseType.plank:
-        return 'Front view at floor height, keep shoulders, hips, and ankles visible';
+          return 'Front view, phone at floor, shoulders over hands';
       case ExerciseType.kneeRaise:
-        return 'Front or slight side view, keep hips and knees visible';
+          return 'Front view, phone at floor, stand upright';
       case ExerciseType.bicepsCurl:
-        return 'Front or slight side view, keep shoulder to wrist visible';
+          return 'Front view, phone at floor, arms at sides';
       case ExerciseType.jumpingJack:
-        return 'Front view, keep your full body visible';
+          return 'Front view, phone at floor, feet together';
       case ExerciseType.lateralRaise:
-        return 'Front view, keep shoulders, elbows, and wrists visible';
+          return 'Front view, phone at floor, arms down';
       case ExerciseType.childPose:
-        return 'Front view, keep shoulder, hip, knee, and ankle visible';
+          return 'Front view, phone at floor, relax and breathe';
     }
   }
 
   String get setupTip {
     switch (this) {
       case ExerciseType.squat:
-        return 'Front view, full body visible, hip height';
+          return 'Front view, phone at floor, stand shoulder-width apart';
       case ExerciseType.pushup:
-        return 'Front view, keep shoulders to ankles visible';
+          return 'Front view, phone at floor, body in straight line';
       case ExerciseType.lunge:
-        return 'Front view, keep the lead leg clear';
+          return 'Front view, phone at floor, step forward';
       case ExerciseType.plank:
-        return 'Front view at floor height, shoulders hips ankles visible';
+          return 'Front view, phone at floor, shoulders over hands';
       case ExerciseType.kneeRaise:
-        return 'Front view, keep torso upright';
+          return 'Front view, phone at floor, stand upright';
       case ExerciseType.bicepsCurl:
-        return 'Front or slight side view, keep elbows visible';
+          return 'Front view, phone at floor, arms at sides';
       case ExerciseType.jumpingJack:
-        return 'Front view, keep your whole body centered';
+          return 'Front view, phone at floor, feet together';
       case ExerciseType.lateralRaise:
-        return 'Front view, stand tall, keep both arms visible';
+          return 'Front view, phone at floor, arms down';
       case ExerciseType.childPose:
-        return 'Front view, kneel centered, keep side chain visible';
+          return 'Front view, phone at floor, relax and breathe';
     }
   }
 
