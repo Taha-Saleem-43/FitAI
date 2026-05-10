@@ -27,7 +27,15 @@ class SquatAnalyser extends BaseAnalyser {
     final bodyScale = estimateBodyScale(map);
 
     // ── Step 1: Presence + placement validation ────────────────────
-    if (!LandmarkValidator.isFullBodyVisible(map)) {
+    // Use a looser, deep-squat-aware human-pose gate so lowering your hips
+    // into a deep squat doesn't falsely mark the frame as invalid.
+    if (!LandmarkValidator.isLikelyHumanPose(
+      map,
+      frameWidth: frameWidth ?? 0,
+      frameHeight: frameHeight ?? 0,
+      allowDeepSquat: true,
+      bodyScale: bodyScale,
+    )) {
       return AnalysisResult.invalid(
         repCount: _stateMachine.repCount,
         reason: 'Person not fully visible. Step back and show full body.',
