@@ -181,8 +181,8 @@ class JumpingJackThresholds {
   /// Arm lift needed to consider the top position clearly overhead.
   static const double topArmLift = 0.28;
 
-  /// Leg width needed to consider the top position clearly open.
-  static const double topLegSpread = 0.28;
+  /// Leg width needed to consider the top position clearly open — relaxed for front view.
+  static const double topLegSpread = 0.18;
 
   /// Side-to-side imbalance tolerance for arms and legs.
   static const double sideImbalanceTolerance = 0.30;
