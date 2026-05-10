@@ -7,6 +7,7 @@ import '../../../core/models/analysis_result.dart';
 import '../../../core/models/exercise_type.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../chatbot/widgets/chatbot_fab.dart';
+import '../../progress/progress_provider.dart';
 import '../providers/tracker_provider.dart';
 import '../utils/feedback_engine.dart';
 import '../utils/preview_coordinate_mapper.dart';
@@ -98,6 +99,40 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
             tooltip: 'Reset session',
             icon: const Icon(Icons.refresh_rounded),
             onPressed: notifier.resetSession,
+          ),
+          IconButton(
+            tooltip: 'End session',
+            icon: const Icon(Icons.flag_rounded),
+            onPressed: () async {
+              // Capture context-dependent objects before async gap
+              final router = GoRouter.of(context);
+              final messenger = ScaffoldMessenger.of(context);
+              
+              final status = await notifier.saveSession();
+              String msg;
+              if (status == 'saved') {
+                msg = 'Session saved';
+              } else if (status == 'already_saved') {
+                msg = 'Session already saved';
+              } else if (status == 'no_data') {
+                msg = 'No session data to save';
+              } else {
+                msg = 'Failed to save session';
+              }
+              if (!mounted) {
+                return;
+              }
+              messenger.showSnackBar(SnackBar(content: Text(msg)));
+              // Refresh progress stats if session was saved
+              if (status == 'saved') {
+                ref.read(progressRefreshProvider.notifier).refresh();
+              }
+              // Navigate back to main immediately after saving
+              if (!mounted) {
+                return;
+              }
+              router.go('/');
+            },
           ),
         ],
       ),

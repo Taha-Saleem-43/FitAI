@@ -370,6 +370,14 @@ class _ExerciseSelectionScreenState
               },
             ),
             _DrawerTile(
+              icon: Icons.bar_chart_rounded,
+              label: 'Progress',
+              onTap: () {
+                Navigator.pop(context);
+                context.push('/progress');
+              },
+            ),
+            _DrawerTile(
               icon: Icons.restaurant_menu_rounded,
               label: 'Meal Plan',
               onTap: () {

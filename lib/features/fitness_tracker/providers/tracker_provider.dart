@@ -22,6 +22,9 @@ import '../utils/landmark_validator.dart';
 import '../utils/preview_coordinate_mapper.dart';
 import '../utils/skeleton_bounding_box.dart';
 import '../utils/session_calibration.dart';
+import 'dart:convert';
+import 'package:hive_flutter/hive_flutter.dart';
+import '../../../core/models/session_result.dart';
 
 /// The wiring layer — connects CameraService, PoseDetectorService,
 /// and SquatAnalyser into a single Riverpod state stream.
@@ -144,6 +147,7 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
   NormalizedBoundingBox? _lastStableBoundingBox;
   final Map<PoseLandmarkType, Offset> _smoothedLandmarkPositions = {};
   final SessionCalibrationController _calibration = SessionCalibrationController();
+  DateTime? _sessionStart;
 
   TrackerNotifier() : super(const TrackerState()) {
     _applyTuningToCurrentAnalyser();
@@ -333,6 +337,7 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
 
       // Start streaming frames through the pipeline
       await _camera.startStream(_processFrame);
+      _sessionStart = DateTime.now();
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
@@ -804,6 +809,87 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     );
     _beginCalibration();
     _lastStableBoundingBox = null;
+    _sessionStart = null;
+  }
+
+  /// Persist a summary of the current session into the local Hive 'sessions' box.
+  /// Returns one of: 'saved', 'already_saved', 'no_data', 'error'.
+  Future<String> saveSession() async {
+    final result = state.result;
+    if (result == null) return 'no_data';
+
+    final now = DateTime.now();
+    final start = _sessionStart ?? now;
+    final duration = now.difference(start).inSeconds;
+
+    final session = SessionResult(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      exerciseType: state.exerciseType.toString().split('.').last,
+      timestamp: now,
+      totalReps: result.repCount,
+      averageFormScore: result.formScore,
+      durationSeconds: duration,
+      mistakeLog: result.mistakes.toSet().toList(),
+      repScores: const [],
+    );
+
+    const boxName = 'sessions';
+    try {
+      if (!Hive.isBoxOpen(boxName)) await Hive.openBox(boxName);
+      final box = Hive.box(boxName);
+      // Detect duplicates: same exercise, reps, duration, score, mistakes, and timestamp within 10s
+      for (final raw in box.values) {
+        try {
+          Map<String, dynamic>? existing;
+          if (raw is Map) {
+            existing = Map<String, dynamic>.from(raw);
+          } else if (raw is String) {
+            final parsed = jsonDecode(raw);
+            if (parsed is Map) {
+              existing = Map<String, dynamic>.from(parsed);
+            }
+          }
+          if (existing == null) {
+            continue;
+          }
+
+          final exType = existing['exerciseType'] as String?;
+          final exReps = existing['totalReps'] as int?;
+          final exDuration = existing['durationSeconds'] as int?;
+          final exScore = existing['averageFormScore'] as int?;
+          final exMistakes = existing['mistakeLog'] is List
+              ? List<String>.from(existing['mistakeLog'])
+              : <String>[];
+          final exTimestampStr = existing['timestamp'] as String?;
+          DateTime? exTs;
+          if (exTimestampStr != null) {
+            try {
+              exTs = DateTime.parse(exTimestampStr);
+            } catch (_) {
+              exTs = null;
+            }
+          }
+
+          final sameType = exType == session.exerciseType;
+          final sameReps = exReps == session.totalReps;
+          final sameDuration = exDuration == session.durationSeconds;
+          final sameScore = exScore == session.averageFormScore;
+          final sameMistakes = exMistakes.length == session.mistakeLog.length && Set.from(exMistakes).containsAll(session.mistakeLog);
+          final timeClose = exTs == null ? false : (now.difference(exTs).inSeconds.abs() <= 10);
+
+          if (sameType && sameReps && sameDuration && sameScore && sameMistakes && timeClose) {
+            return 'already_saved';
+          }
+        } catch (_) {
+          // ignore malformed entries
+        }
+      }
+
+      await box.add(session.toJson());
+      return 'saved';
+    } catch (_) {
+      return 'error';
+    }
   }
 
   /// Resets the analyser for a new set.
