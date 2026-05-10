@@ -139,16 +139,16 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
                   isReady: isReadyForRep,
                 ),
                 const SizedBox(height: 14),
+                if (result?.mistakes.isNotEmpty == true) ...[
+                  _buildMistakesCard(result!.mistakes),
+                  const SizedBox(height: 14),
+                ],
                 _buildBodyAnglesCard(
                   primaryLabel: primaryAngleLabel,
                   primaryValue: bodyAngles.kneeAngle,
                   backValue: bodyAngles.backAngle,
                   phase: result?.phase ?? 'Waiting',
                 ),
-                if (result?.mistakes.isNotEmpty == true) ...[
-                  const SizedBox(height: 14),
-                  _buildMistakesCard(result!.mistakes),
-                ],
                 if (state.error != null) ...[
                   const SizedBox(height: 14),
                   _buildErrorCard(state.error!),
@@ -634,37 +634,26 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            children: const [
-              Icon(Icons.warning_amber_rounded,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.warning_amber_rounded,
                   color: AppColors.danger, size: 20),
-              SizedBox(width: 8),
-              Text(
-                'Form notes',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14,
-                  color: AppColors.danger,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          for (final m in mistakes)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.only(top: 7, right: 8),
-                    child: CircleAvatar(
-                      radius: 3,
-                      backgroundColor: AppColors.danger,
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Form notes',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
+                        color: AppColors.danger,
+                      ),
                     ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      m,
+                    const SizedBox(height: 6),
+                    Text(
+                      mistakes.join(' • '),
                       style: const TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
@@ -672,10 +661,11 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
                         height: 1.4,
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
+            ],
+          ),
         ],
       ),
     );

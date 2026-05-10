@@ -62,46 +62,46 @@ extension ExerciseTypeX on ExerciseType {
   String get instruction {
     switch (this) {
       case ExerciseType.squat:
-        return 'Phone placement: side view, full body visible, phone at hip height';
+        return 'Front view, full body visible, phone at hip height';
       case ExerciseType.pushup:
-        return 'Phone placement: side view, full body visible, floor-level side angle preferred';
+        return 'Front view, full body visible, floor-level angle';
       case ExerciseType.lunge:
-        return 'Phone placement: side view, full body visible, keep one leg clearly forward';
+        return 'Front view, full body visible, keep one leg forward';
       case ExerciseType.plank:
-        return 'Phone placement: side view at floor height, keep shoulders, hips, and ankles visible';
+        return 'Front view at floor height, keep shoulders, hips, and ankles visible';
       case ExerciseType.kneeRaise:
-        return 'Phone placement: front or slight side view, keep hips and knees visible';
+        return 'Front or slight side view, keep hips and knees visible';
       case ExerciseType.bicepsCurl:
-        return 'Phone placement: front or slight side view, keep shoulder to wrist clearly visible';
+        return 'Front or slight side view, keep shoulder to wrist visible';
       case ExerciseType.jumpingJack:
-        return 'Phone placement: front view, keep your full body visible from head to toe';
+        return 'Front view, keep your full body visible';
       case ExerciseType.lateralRaise:
-        return 'Phone placement: front view, keep shoulders, elbows, and wrists clearly visible';
+        return 'Front view, keep shoulders, elbows, and wrists visible';
       case ExerciseType.childPose:
-        return 'Phone placement: side view, keep one full body side visible from shoulder to ankle';
+        return 'Front view, keep shoulder, hip, knee, and ankle visible';
     }
   }
 
   String get setupTip {
     switch (this) {
       case ExerciseType.squat:
-        return 'Side view, full body visible, phone around hip height';
+        return 'Front view, full body visible, hip height';
       case ExerciseType.pushup:
-        return 'Side view, keep shoulders to ankles visible, phone low';
+        return 'Front view, keep shoulders to ankles visible';
       case ExerciseType.lunge:
-        return 'Side view, keep the lead leg clear and stay centered';
+        return 'Front view, keep the lead leg clear';
       case ExerciseType.plank:
-        return 'Side view at floor height, shoulders hips ankles visible';
+        return 'Front view at floor height, shoulders hips ankles visible';
       case ExerciseType.kneeRaise:
-        return 'Front view, keep torso upright and raise one knee at a time';
+        return 'Front view, keep torso upright';
       case ExerciseType.bicepsCurl:
-        return 'Front or slight side view, keep elbows visible and curl with control';
+        return 'Front or slight side view, keep elbows visible';
       case ExerciseType.jumpingJack:
-        return 'Front view, keep your whole body visible and centered in frame';
+        return 'Front view, keep your whole body centered';
       case ExerciseType.lateralRaise:
-        return 'Front view, stand tall, and keep both arms fully visible';
+        return 'Front view, stand tall, keep both arms visible';
       case ExerciseType.childPose:
-        return 'Side view, kneel centered, and keep your shoulder, hip, knee, and ankle visible';
+        return 'Front view, kneel centered, keep side chain visible';
     }
   }
 
@@ -223,75 +223,75 @@ extension ExerciseTypeX on ExerciseType {
     switch (this) {
       case ExerciseType.squat:
         return const [
-          'Stand with feet shoulder-width apart, toes slightly turned out.',
-          'Brace your core and keep your chest tall throughout the movement.',
-          'Push your hips back and bend your knees to lower until your thighs are at least parallel to the floor.',
-          'Drive through your heels to stand back up, squeezing your glutes at the top.',
-          'Keep your knees tracking over your toes — don\'t let them collapse inward.',
+          'Stand shoulder-width apart with toes slightly turned out.',
+          'Brace your core and keep your chest tall.',
+          'Push hips back and lower until thighs are parallel.',
+          'Drive through your heels to stand back up.',
+          'Keep knees tracking over your toes.',
         ];
       case ExerciseType.pushup:
         return const [
-          'Place hands slightly wider than shoulders, arms straight, body in a single straight line.',
-          'Engage your core and squeeze your glutes — no sagging hips, no piked hips.',
-          'Lower yourself by bending your elbows until your chest is just above the floor.',
-          'Keep elbows tracking at roughly 45° from your body, not flared out wide.',
-          'Press the floor away to return to the start position with control.',
+          'Place hands slightly wider than shoulders.',
+          'Keep your body in one straight line.',
+          'Lower until your chest is just above the floor.',
+          'Keep elbows at about 45° from your body.',
+          'Press back up with control.',
         ];
       case ExerciseType.lunge:
         return const [
-          'Stand tall, feet hip-width apart, hands on hips or at your sides.',
-          'Step one foot forward roughly two foot-lengths.',
-          'Lower straight down until both knees form roughly 90° angles.',
-          'Keep your front knee tracking over the foot, don\'t let it cave inward.',
-          'Push through the heel of your front foot to drive back to the start.',
+          'Stand tall with feet hip-width apart.',
+          'Step one foot forward about two foot-lengths.',
+          'Lower until both knees form roughly 90° angles.',
+          'Keep the front knee tracking over the foot.',
+          'Push through the front heel to return.',
         ];
       case ExerciseType.plank:
         return const [
-          'Set up on your forearms with elbows directly under your shoulders.',
-          'Extend your legs back, balancing on the balls of your feet.',
-          'Form a straight line from head to heels — squeeze glutes, brace core.',
-          'Keep your neck neutral by gazing slightly ahead of your hands.',
-          'Hold the position steadily for 10 seconds. 1 rep = one stable 10-second hold with good form.',
+          'Set up on your forearms with elbows under shoulders.',
+          'Extend your legs back on the balls of your feet.',
+          'Hold a straight line from head to heels.',
+          'Keep your neck neutral and gaze slightly ahead.',
+          'Hold steadily for 10 seconds. 1 rep = one stable 10-second hold.',
         ];
       case ExerciseType.kneeRaise:
         return const [
-          'Stand tall with feet hip-width apart and keep your chest lifted.',
-          'Brace your core and shift weight onto one leg.',
-          'Raise the opposite knee to about hip height with control.',
-          'Lower the knee back down gently without leaning backward.',
-          'Alternate sides and maintain a steady rhythm.',
+          'Stand tall with feet hip-width apart.',
+          'Brace your core and shift weight to one leg.',
+          'Raise the opposite knee to hip height.',
+          'Lower the knee gently without leaning back.',
+          'Alternate sides at a steady rhythm.',
         ];
       case ExerciseType.bicepsCurl:
         return const [
-          'Stand tall with a dumbbell in each hand and keep elbows close to your torso.',
+          'Stand tall with a dumbbell in each hand.',
           'Start with arms extended and palms facing forward.',
-          'Curl the dumbbells up by bending your elbows without swinging your shoulders.',
-          'Squeeze briefly at the top, then lower under control to full extension.',
-          'Maintain a steady tempo and avoid leaning back as fatigue builds.',
+          'Curl the dumbbells up without swinging.',
+          'Squeeze at the top, then lower under control.',
+          'Keep a steady tempo and avoid leaning back.',
         ];
       case ExerciseType.jumpingJack:
         return const [
           'Stand tall with feet together and arms by your sides.',
-          'Jump your feet out while sweeping your arms overhead.',
-          'Reach tall at the top and keep your core braced.',
-          'Jump back to the start with control and land softly.',
-          'Keep a steady rhythm and move both arms and legs together.',
+          'Jump feet out while sweeping arms overhead.',
+          'Reach tall at the top and brace your core.',
+          'Jump back to the start and land softly.',
+          'Keep a steady rhythm with both arms and legs.',
         ];
       case ExerciseType.lateralRaise:
         return const [
-          'Stand tall with a light dumbbell in each hand and arms by your sides.',
-          'Keep a soft elbow bend and raise both arms out to shoulder height.',
-          'Pause briefly at the top without shrugging your shoulders.',
-          'Lower both arms slowly back to the start position.',
-          'Move with control and keep both arms lifting evenly.',
+          'Stand tall with a light dumbbell in each hand.',
+          'Keep a soft elbow bend and raise to shoulder height.',
+          'Pause at the top without shrugging.',
+          'Lower both arms slowly back down.',
+          'Move with control and lift both arms evenly.',
         ];
       case ExerciseType.childPose:
         return const [
-          'Start kneeling on the floor with your knees comfortably apart and your big toes touching.',
-          'Sit your hips back toward your heels and reach your arms forward.',
-          'Fold your torso down between your thighs and relax your chest toward the floor.',
-          'Hold the position steadily for 5 seconds. 1 rep equals one stable 5 second hold with proper form.',
-          'After the full hold is complete, rise back up gently and repeat for the next rep.',
+          'Start kneeling with knees apart and big toes touching.',
+          'Sit hips back toward your heels and reach arms forward.',
+          'Fold your torso down and relax your chest toward the floor.',
+          'Hold steadily for 5 seconds. 1 rep = one stable 5-second hold.',
+          'Rise back up gently after the hold and repeat.',
         ];
     }
   }
