@@ -21,11 +21,11 @@ class KneeRaiseAnalyser extends BaseAnalyser {
   /// ~4-frame lag at 30 fps for responsive real-time feedback.
   static const double _formScoreSmoothingAlpha = 0.25;
 
-  /// Penalty weights for stability/form mistakes.
-  static const int _ankleDeviationPenalty = 15;
-  static const int _hipSwayPenalty = 12;
-  static const int _lowLiftPenalty = 20;
-  static const int _torsoLeanPenalty = 10;
+  /// Penalty weights for stability/form mistakes (reduced for realistic scoring).
+  static const int _ankleDeviationPenalty = 8;
+  static const int _hipSwayPenalty = 6;
+  static const int _lowLiftPenalty = 10;
+  static const int _torsoLeanPenalty = 5;
 
   /// EMA-smoothed form score for the current hold.
   double _smoothedFormScore = 100.0;
@@ -76,24 +76,24 @@ class KneeRaiseAnalyser extends BaseAnalyser {
     // ── Form feedback ─────────────────────────────────────────────────────
     final mistakes = <String>[];
 
-    // Check 1: Ankle lateral stability (side-to-side drift)
+    // Check 1: Ankle lateral stability (side-to-side drift) — loosened
     final ankleXDelta = (lAnkle.x - rAnkle.x).abs();
-    if (ankleXDelta > bodyScale * _tuning.maxAnkleLateralDeviation) {
+    if (ankleXDelta > bodyScale * 0.25) {  // was 0.18 in tuning; now more forgiving
       mistakes.add('Stand tall and avoid leaning to one side');
     }
 
-    // Check 2: Ankle vertical stability (feet shouldn't bounce)
+    // Check 2: Ankle vertical stability (feet shouldn't bounce) — loosened
     final ankleYDelta = (lAnkle.y - rAnkle.y).abs();
-    if (ankleYDelta > bodyScale * 0.15) {
+    if (ankleYDelta > bodyScale * 0.22) {  // was 0.15; now more forgiving
       mistakes.add('Keep your stance balanced and stable');
     }
 
-    // Check 3: Hip sway (normalize by body scale)
+    // Check 3: Hip sway (normalize by body scale) — loosened
     final hipSpacing = (rHip.x - lHip.x).abs();
     final avgHipX = (lHip.x + rHip.x) / 2;
     final expectedCenterX = (lAnkle.x + rAnkle.x) / 2;
     final hipOffsetRatio = (avgHipX - expectedCenterX).abs() / hipSpacing;
-    if (hipOffsetRatio > 0.25) {
+    if (hipOffsetRatio > 0.35) {  // was 0.25; now more forgiving
       mistakes.add('Center your hips and minimize sway');
     }
 
