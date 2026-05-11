@@ -34,8 +34,13 @@ class FitAiApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authStateProvider);
-    final authUser = authState.asData?.value;
-    final isAuthLoading = authState.isLoading;
+    // Use `authProvider` (the StateNotifier) as the source of truth for the
+    // current user. `authStateProvider` is a Firebase stream that only emits
+    // on auth changes, so profile edits via `saveProfile` never flow through
+    // it — relying on it here would leave a freshly-completed profile looking
+    // incomplete and bounce the user back to /profile-setup.
+    final authUser = ref.watch(authProvider);
+    final isAuthLoading = authState.isLoading && authUser == null;
 
     final router = GoRouter(
       initialLocation: '/splash',
