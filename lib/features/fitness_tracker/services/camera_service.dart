@@ -31,7 +31,7 @@ class CameraService {
   /// Medium resolution (720p) balances ML Kit accuracy vs performance.
   /// High resolution (1080p) causes frame processing lag on mid-range devices.
   Future<void> initialize({
-    CameraLensDirection preferredLensDirection = CameraLensDirection.back,
+    CameraLensDirection preferredLensDirection = CameraLensDirection.front,
   }) async {
     await stopStream();
     await _controller?.dispose();

@@ -130,7 +130,7 @@ class TrackerState {
 class TrackerNotifier extends StateNotifier<TrackerState> {
   static const bool _useSkeletonBoundingBox = true;
   static const double _bboxSmoothingAlpha = 0.18; // Reduced from 0.35 for stronger smoothing
-  static const double _landmarkSmoothingAlpha = 0.15; // Reduced from 0.3 for stronger smoothing and less jitter
+  static const double _landmarkSmoothingAlpha = 0.35; // More responsive overlay tracking while keeping light smoothing
   final CameraService _camera = CameraService();
   final PoseDetectorService _poseDetector = PoseDetectorService();
   IExerciseAnalyser _analyser = SquatAnalyser();
