@@ -24,7 +24,16 @@ class MealPlanner {
     'Snack': 0.10,
   };
 
-  Future<List<Meal>> generatePlan(UserProfile user) async {
+  static String mealSignature(Meal meal) {
+    final names = meal.foods.map((food) => food.item.name).toList()..sort();
+    return names.join('|');
+  }
+
+  Future<List<Meal>> generatePlan(
+    UserProfile user, {
+    List<Set<String>>? excludeSignaturesPerSlot,
+    int variant = 0,
+  }) async {
     final foods = await _foodDb.allFoods();
     final foodsById = {for (final food in foods) food.id: food};
     final mealTypes = _mealSplit.keys.toList();
@@ -37,6 +46,10 @@ class MealPlanner {
     for (var mealIndex = 0; mealIndex < mealTypes.length; mealIndex++) {
       final mealType = mealTypes[mealIndex];
       final mealCal = (target * _mealSplit.values.elementAt(mealIndex)).round();
+      final excluded = excludeSignaturesPerSlot != null &&
+              mealIndex < excludeSignaturesPerSlot.length
+          ? excludeSignaturesPerSlot[mealIndex]
+          : const <String>{};
       final combinations = await _mealCombinationService.query(
         mealType: mealType,
         region: user.region,
@@ -46,7 +59,17 @@ class MealPlanner {
       );
 
       if (combinations.isNotEmpty) {
-        plan.add(combinations.first.toMeal(foodsById));
+        Meal? picked;
+        for (final combo in combinations) {
+          final candidate = combo.toMeal(foodsById);
+          if (!excluded.contains(mealSignature(candidate))) {
+            picked = candidate;
+            break;
+          }
+        }
+        picked ??=
+            combinations[variant % combinations.length].toMeal(foodsById);
+        plan.add(picked);
         continue;
       }
 
@@ -73,9 +96,10 @@ class MealPlanner {
         user.dietType,
       );
 
-      final protein = _pickForMealSlot(proteinCandidates, mealIndex);
-      final carb = _pickForMealSlot(carbCandidates, mealIndex + 1);
-      final fat = _pickForMealSlot(fatCandidates, mealIndex + 2);
+      final protein = _pickForMealSlot(proteinCandidates, mealIndex + variant);
+      final carb =
+          _pickForMealSlot(carbCandidates, mealIndex + 1 + variant * 2);
+      final fat = _pickForMealSlot(fatCandidates, mealIndex + 2 + variant * 3);
 
       final proteinCal = mealMacros['protein']! * 4;
       final carbCal = mealMacros['carbs']! * 4;
