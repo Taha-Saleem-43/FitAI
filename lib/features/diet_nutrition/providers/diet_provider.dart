@@ -41,6 +41,13 @@ class DietNotifier extends StateNotifier<DietState> {
   final UserProfile? _seedProfile;
   late final MealPlanner _planner;
   late final Future<void> _initFuture;
+  final List<Set<String>> _usedSignatures = [
+    <String>{},
+    <String>{},
+    <String>{},
+    <String>{},
+  ];
+  int _regenerationVariant = 0;
 
   DietNotifier(
     this._profileService,
@@ -89,11 +96,52 @@ class DietNotifier extends StateNotifier<DietState> {
 
     state = state.copyWith(isLoading: true, error: null);
     try {
+      for (final slotHistory in _usedSignatures) {
+        slotHistory.clear();
+      }
+      _regenerationVariant = 0;
       final plan = await _planner.generatePlan(profile);
+      _recordSignatures(plan);
       await _mealPlanService.savePlan(plan);
       state = state.copyWith(plan: plan, isLoading: false, error: null);
     } catch (e) {
       state = state.copyWith(error: e.toString(), isLoading: false);
+    }
+  }
+
+  Future<void> regeneratePlan() async {
+    await _initFuture;
+    final profile = state.profile;
+    if (profile == null) {
+      state =
+          state.copyWith(error: 'User profile is missing', isLoading: false);
+      return;
+    }
+
+    final currentPlan = state.plan;
+    if (currentPlan != null) {
+      _recordSignatures(currentPlan);
+    }
+    _regenerationVariant += 1;
+
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      final plan = await _planner.generatePlan(
+        profile,
+        excludeSignaturesPerSlot: _usedSignatures,
+        variant: _regenerationVariant,
+      );
+      _recordSignatures(plan);
+      await _mealPlanService.savePlan(plan);
+      state = state.copyWith(plan: plan, isLoading: false, error: null);
+    } catch (e) {
+      state = state.copyWith(error: e.toString(), isLoading: false);
+    }
+  }
+
+  void _recordSignatures(List<Meal> plan) {
+    for (var i = 0; i < plan.length && i < _usedSignatures.length; i++) {
+      _usedSignatures[i].add(MealPlanner.mealSignature(plan[i]));
     }
   }
 

@@ -111,8 +111,34 @@ class MealPlanScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(dietProvider);
 
+    final hasPlan = state.plan != null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Today\'s Plan')),
+      appBar: AppBar(
+        title: const Text('Today\'s Plan'),
+        actions: [
+          IconButton(
+            tooltip: 'Regenerate plan',
+            icon: const Icon(Icons.refresh),
+            onPressed: state.isLoading || !hasPlan
+                ? null
+                : () async {
+                    final notifier = ref.read(dietProvider.notifier);
+                    await notifier.regeneratePlan();
+                    if (!context.mounted) return;
+                    final error = ref.read(dietProvider).error;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          error == null
+                              ? 'Generated a new meal plan'
+                              : 'Failed to regenerate: $error',
+                        ),
+                      ),
+                    );
+                  },
+          ),
+        ],
+      ),
       floatingActionButton: const ChatbotFab(),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       body: state.isLoading
