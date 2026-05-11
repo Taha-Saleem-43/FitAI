@@ -325,7 +325,8 @@ class _TrackerHomeScreenState extends ConsumerState<TrackerHomeScreen> {
                     : previewRect.height * dynamicBox.height;
                 final boxLeft = dynamicBox == null
                     ? previewRect.left + ((previewRect.width - boxWidth) / 2)
-                    : previewRect.left + (previewRect.width * dynamicBox.left);
+                  : previewRect.left +
+                    (previewRect.width * (1.0 - dynamicBox.right));
                 final boxTop = dynamicBox == null
                     ? previewRect.top + ((previewRect.height - boxHeight) / 2)
                     : previewRect.top + (previewRect.height * dynamicBox.top);
