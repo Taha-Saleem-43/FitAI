@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import '../../core/models/session_result.dart';
+import '../auth/providers/auth_provider.dart';
 
 class ProgressStats {
   final int totalSessions;
@@ -43,8 +44,13 @@ final progressRefreshProvider = StateNotifierProvider<ProgressRefreshNotifier, i
 final progressProvider = FutureProvider<ProgressStats>((ref) async {
   // Watch the refresh provider to invalidate cache when refresh is called
   ref.watch(progressRefreshProvider);
-  // Attempt to open a Hive box named 'sessions'. If not present, return empty stats.
-  const boxName = 'sessions';
+  
+  // Watch auth state to get current user
+  final authState = ref.watch(authStateProvider);
+  final userId = authState.asData?.value?.uid;
+  
+  // Use user-specific box name to isolate data per user on shared device
+  final boxName = userId != null ? 'sessions_$userId' : 'sessions';
   if (!Hive.isBoxOpen(boxName)) {
     try {
       if (!await Hive.openBox(boxName).then((_) => true)) {}

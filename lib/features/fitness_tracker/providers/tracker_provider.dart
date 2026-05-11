@@ -25,6 +25,7 @@ import '../utils/session_calibration.dart';
 import 'dart:convert';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../../../core/models/session_result.dart';
+import '../../auth/providers/auth_provider.dart';
 
 /// The wiring layer — connects CameraService, PoseDetectorService,
 /// and SquatAnalyser into a single Riverpod state stream.
@@ -148,8 +149,9 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
   final Map<PoseLandmarkType, Offset> _smoothedLandmarkPositions = {};
   final SessionCalibrationController _calibration = SessionCalibrationController();
   DateTime? _sessionStart;
+  final String? userId;
 
-  TrackerNotifier() : super(const TrackerState()) {
+  TrackerNotifier({this.userId}) : super(const TrackerState()) {
     _applyTuningToCurrentAnalyser();
   }
 
@@ -812,7 +814,7 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     _sessionStart = null;
   }
 
-  /// Persist a summary of the current session into the local Hive 'sessions' box.
+  /// Persist a summary of the current session into the local Hive box specific to this user.
   /// Returns one of: 'saved', 'already_saved', 'no_data', 'error'.
   Future<String> saveSession() async {
     final result = state.result;
@@ -833,7 +835,8 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       repScores: const [],
     );
 
-    const boxName = 'sessions';
+    // Use user-specific box name to isolate data per user on shared device
+    final boxName = userId != null ? 'sessions_$userId' : 'sessions';
     try {
       if (!Hive.isBoxOpen(boxName)) await Hive.openBox(boxName);
       final box = Hive.box(boxName);
@@ -1051,5 +1054,9 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
 // ── Provider ───────────────────────────────────────────────────────
 final trackerProvider =
     StateNotifierProvider.autoDispose<TrackerNotifier, TrackerState>(
-  (ref) => TrackerNotifier(),
+  (ref) {
+    final authState = ref.watch(authStateProvider);
+    final userId = authState.asData?.value?.uid;
+    return TrackerNotifier(userId: userId);
+  },
 );
