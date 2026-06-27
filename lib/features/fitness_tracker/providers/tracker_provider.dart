@@ -852,6 +852,7 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
               existing = Map<String, dynamic>.from(parsed);
             }
           }
+          
           if (existing == null) {
             continue;
           }
